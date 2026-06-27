@@ -1,0 +1,3 @@
+-- Intentionally empty.
+-- Schema is managed exclusively by Alembic migrations.
+-- Do not add DDL here.
