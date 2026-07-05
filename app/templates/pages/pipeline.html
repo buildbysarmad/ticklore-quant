@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% set active_page = "pipeline" %}
+
+{% block title %}Data Pipeline{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Data Pipeline</h1>
+  <p class="page-subtitle">Manually trigger data fetch and scoring jobs</p>
+</div>
+
+<!-- ── DB row counts ──────────────────────────────────────────────── -->
+<div
+  id="pipeline-status"
+  hx-get="/analyzer/pipeline/status-partial"
+  hx-trigger="load"
+  hx-swap="innerHTML"
+>
+  <div class="summary-grid">
+    <div class="summary-card"><div class="summary-card__label">Loading…</div></div>
+  </div>
+</div>
+
+<!-- ── Pipeline steps ─────────────────────────────────────────────── -->
+<!-- Step 0: Sync Companies — run once before other steps on a fresh install -->
+<div class="card" style="margin-bottom:16px;">
+  <div class="card__title">Step 0 — Sync Companies</div>
+  <p style="color:var(--text-secondary);font-size:13px;margin:6px 0 12px;">
+    Fetches all equities and ETFs from PSX and upserts them into the companies table.
+    Automatically deactivates any delisted symbols. Run this once before Step 2 on a
+    fresh install, or monthly to pick up new listings.
+    <strong style="color:var(--yellow);">Does not overwrite is_bank flags.</strong>
+  </p>
+  <button
+    class="btn btn--primary"
+    style="margin-bottom:10px;"
+    hx-post="/analyzer/pipeline/trigger/sync-companies"
+    hx-target="#sync-log"
+    hx-swap="innerHTML"
+    hx-on::before-request="this.disabled=true;"
+    hx-on::after-request="this.disabled=false;"
+  >&#9654; Sync Companies</button>
+  <div id="sync-log"></div>
+</div>
+
+<div class="detail-grid" style="grid-template-columns:1fr 1fr;">
+
+  <!-- Step 1: Macro -->
+  <div class="card">
+    <div class="card__title">Step 1 — Macro Data</div>
+    <p style="color:var(--text-secondary);font-size:13px;margin:6px 0 12px;">
+      Fetches SBP policy rate, CPI (YoY &amp; MoM), and PKR/USD.
+      Fast — completes in seconds.
+    </p>
+    <button
+      class="btn btn--primary"
+      style="margin-bottom:10px;"
+      hx-post="/analyzer/pipeline/trigger/macro"
+      hx-target="#macro-log"
+      hx-swap="innerHTML"
+      hx-on::before-request="this.disabled=true;"
+      hx-on::after-request="this.disabled=false;"
+    >&#9654; Fetch Macro</button>
+    <div id="macro-log"></div>
+  </div>
+
+  <!-- Step 2: Prices -->
+  <div class="card">
+    <div class="card__title">Step 2 — EOD Prices</div>
+    <p style="color:var(--text-secondary);font-size:13px;margin:6px 0 12px;">
+      Delta-fetches end-of-day OHLCV from PSX for all active companies.
+      First run backtracks 5 years; subsequent runs fetch only missing days.
+    </p>
+    <button
+      class="btn btn--primary"
+      style="margin-bottom:10px;"
+      hx-post="/analyzer/pipeline/trigger/prices"
+      hx-target="#prices-log"
+      hx-swap="innerHTML"
+      hx-on::before-request="this.disabled=true;"
+      hx-on::after-request="this.disabled=false;"
+    >&#9654; Backfill Prices</button>
+    <div id="prices-log"></div>
+  </div>
+
+  <!-- Step 3: Fundamentals -->
+  <div class="card">
+    <div class="card__title">Step 3 — Fundamentals</div>
+    <p style="color:var(--text-secondary);font-size:13px;margin:6px 0 12px;">
+      Scrapes annual statements from pkfinance for every active company.
+      <strong style="color:var(--yellow);">Slow</strong> — rate-limited, runs in background.
+      Requires valid pkfinance credentials in <code>.env</code>.
+    </p>
+    <button
+      class="btn btn--primary"
+      style="margin-bottom:10px;"
+      hx-post="/analyzer/pipeline/trigger/fundamentals"
+      hx-target="#fundamentals-log"
+      hx-swap="innerHTML"
+      hx-on::before-request="this.disabled=true;"
+      hx-on::after-request="this.disabled=false;"
+    >&#9654; Fetch Fundamentals</button>
+    <div id="fundamentals-log"></div>
+  </div>
+
+  <!-- Step 4: Rescore -->
+  <div class="card">
+    <div class="card__title">Step 4 — Composite Rescore</div>
+    <p style="color:var(--text-secondary);font-size:13px;margin:6px 0 12px;">
+      Runs the scoring engine across all companies with fundamental data.
+      Produces BUY / HOLD / SELL signals and universe rankings.
+      Requires steps 1–3 to have data first.
+    </p>
+    <button
+      class="btn btn--primary"
+      style="margin-bottom:10px;"
+      hx-post="/analyzer/pipeline/trigger/rescore"
+      hx-target="#rescore-log"
+      hx-swap="innerHTML"
+      hx-on::before-request="this.disabled=true;"
+      hx-on::after-request="this.disabled=false;"
+    >&#9654; Run Rescore</button>
+    <div id="rescore-log"></div>
+  </div>
+
+</div>
+
+<!-- ── hint ───────────────────────────────────────────────────────── -->
+<div class="card" style="margin-top:0;font-size:13px;color:var(--text-secondary);line-height:1.7;">
+  <strong style="color:var(--text-primary);">Run order:</strong>
+  Sync Companies → Macro → Prices → Fundamentals → Rescore<br>
+  All jobs run in the background and log progress above every 2 seconds.
+  Writes are idempotent — safe to re-run any step.
+</div>
+
+{% endblock %}
