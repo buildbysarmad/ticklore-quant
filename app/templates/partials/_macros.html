@@ -1,0 +1,101 @@
+{# Shared UI macros — import with: {% import "partials/_macros.html" as ui %} #}
+
+{% macro signal_badge(signal, strength=None) -%}
+  {%- if signal == "BUY" -%}
+    <span class="sig sig--buy">BUY{% if strength %} · {{ strength }}{% endif %}</span>
+  {%- elif signal == "HOLD" -%}
+    <span class="sig sig--hold">HOLD{% if strength %} · {{ strength }}{% endif %}</span>
+  {%- elif signal == "SELL" -%}
+    <span class="sig sig--sell">SELL{% if strength %} · {{ strength }}{% endif %}</span>
+  {%- elif signal == "INSUFFICIENT_RELIABLE_DATA" -%}
+    <span class="sig sig--nodata" title="Data quality too low to issue a call">NO CALL</span>
+  {%- elif signal -%}
+    <span class="sig sig--nodata">{{ signal }}</span>
+  {%- else -%}
+    <span class="faint">&mdash;</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro conf_badge(confidence) -%}
+  {%- if confidence -%}
+    <span class="conf conf--{{ confidence }}"
+          title="{% if confidence == 'HIGH' %}Score based on complete, recent data{% elif confidence == 'MEDIUM' %}Score based on mostly complete data{% elif confidence == 'LOW' %}Several inputs missing — treat with caution{% else %}Not enough reliable data to trust this score{% endif %}">{{ confidence }}</span>
+  {%- else -%}
+    <span class="conf" title="Confidence not computed for this score">N/A</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro score_class(signal) -%}
+  {%- if signal == "BUY" %}buy{% elif signal == "HOLD" %}hold{% elif signal == "SELL" %}sell{% else %}nodata{% endif -%}
+{%- endmacro %}
+
+{% macro meter(label, value) -%}
+  <div class="meter">
+    <span class="meter__label">{{ label }}</span>
+    {% if value is not none %}
+      {% set v = value | float %}
+      <div class="meter__track">
+        <div class="meter__fill {% if v >= 65 %}meter__fill--good{% elif v >= 40 %}meter__fill--mid{% else %}meter__fill--bad{% endif %}"
+             style="width: {{ [v, 100] | min }}%"></div>
+      </div>
+      <span class="meter__value">{{ value | score }}</span>
+    {% else %}
+      <div class="meter__track"></div>
+      <span class="meter__missing">no data</span>
+    {% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro drivers_list(drivers) -%}
+  {% if drivers.positive or drivers.negative %}
+    <ul class="drivers">
+      {% for d in drivers.positive %}
+        <li class="driver driver--pos">
+          <span class="driver__dot">+</span>
+          <span>
+            <span class="driver__label">{{ d.label }}</span>
+            <span class="driver__phrase">&mdash; {{ d.phrase }}</span>
+            <span class="driver__pct">better than {{ d.percentile }}% of universe</span>
+          </span>
+        </li>
+      {% endfor %}
+      {% for d in drivers.negative %}
+        <li class="driver driver--neg">
+          <span class="driver__dot">&minus;</span>
+          <span>
+            <span class="driver__label">{{ d.label }}</span>
+            <span class="driver__phrase">&mdash; {{ d.phrase }}</span>
+            <span class="driver__pct">better than only {{ d.percentile }}% of universe</span>
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="faint small">No standout drivers &mdash; this company sits mid-pack on the metrics we have.</p>
+  {% endif %}
+{%- endmacro %}
+
+{% macro delta_cell(value) -%}
+  {%- if value is none -%}
+    <span class="delta-flat">&mdash;</span>
+  {%- else -%}
+    {%- set v = value | float -%}
+    {%- if v > 0.05 -%}<span class="delta-up">{{ value | delta }}</span>
+    {%- elif v < -0.05 -%}<span class="delta-down">{{ value | delta }}</span>
+    {%- else -%}<span class="delta-flat">{{ value | delta }}</span>
+    {%- endif -%}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro lens_chip(lens) -%}
+  {%- set key = lens.value if lens.value is defined else lens -%}
+  {%- if key == "MOMENTUM_BREAKOUT" -%}
+    <span class="lens lens--breakout" title="Close above SMA200, range breakout, volume spike, bullish MACD, rising OBV">Breakout</span>
+  {%- elif key == "PULLBACK_UPTREND" -%}
+    <span class="lens lens--pullback" title="Uptrend pullback: RSI recovery from oversold with contracting volume">Pullback</span>
+  {%- elif key == "RELATIVE_STRENGTH" -%}
+    <span class="lens lens--rs" title="20-day return beats KSE-100 index">vs KSE-100</span>
+  {%- else -%}
+    <span class="lens">{{ key }}</span>
+  {%- endif -%}
+{%- endmacro %}

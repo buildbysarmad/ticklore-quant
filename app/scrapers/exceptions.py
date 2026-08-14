@@ -2,7 +2,7 @@
 
 
 class ScrapingBlockedError(RuntimeError):
-    """Raised when scraping is attempted during PSX trading hours (09:30–15:30 PKT)."""
+    """Legacy exception; trading-hours scrape blocking has been removed."""
 
 
 class ScrapingAuthError(RuntimeError):

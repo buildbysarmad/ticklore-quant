@@ -64,12 +64,12 @@ EPS, DPS, Interest Expense, Tax Expense
 
 ---
 
-## frankfurter.app (PKR/USD Rate)
+## SBP M2M Exchange Rate (PKR/USD)
 
-- **URL:** `https://api.frankfurter.app/latest?to=PKR`
-- **Type:** Free, no auth required
-- **Fields:** USD/PKR spot rate, date
-- **Cadence:** Daily fetch
+- **Source:** State Bank of Pakistan exchange-rate page (`SBP_FX_URL` in constants)
+- **Fields:** M2M revaluation rate (PKR per USD), as-of date
+- **Cadence:** Daily fetch (09:00 PKT scheduler job)
+- **Note:** Earlier docs referenced frankfurter.app; the live scraper uses SBP M2M.
 
 ---
 

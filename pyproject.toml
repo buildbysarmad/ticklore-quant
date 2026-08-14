@@ -2,11 +2,57 @@
 requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.backends.legacy:build"
 
+[tool.uv]
+package = false
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+
 [project]
 name = "ticklore-quant"
 version = "0.1.0"
 description = "Deep fundamental analysis satellite for PSX / KSE-100"
 requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.18.5",
+    "anyio>=4.14.1",
+    "apscheduler>=3.10.4",
+    "asyncpg>=0.31.0",
+    "beautifulsoup4>=4.12.3",
+    "certifi>=2026.6.17",
+    "click>=8.4.2",
+    "coverage>=7.14.3",
+    "diskcache>=5.6.3",
+    "email-validator>=2.3.0",
+    "fastapi>=0.138.1",
+    "httpx>=0.28.1",
+    "Jinja2>=3.1.6",
+    "lxml>=6.1.1",
+    "Mako>=1.3.12",
+    "mypy>=2.1.0",
+    "numpy>=2.5.0",
+    "packaging>=26.2",
+    "pandas>=3.0.3",
+    "pdfplumber>=0.11.4",
+    "psxdata>=0.1.0a3",
+    "pydantic>=2.13.4",
+    "pydantic-settings>=2.14.2",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "pytest-cov>=7.1.0",
+    "python-dateutil>=2.9.0",
+    "python-dotenv>=1.2.2",
+    "PyYAML>=6.0.3",
+    "ruff>=0.15.20",
+    "scipy>=1.18.0",
+    "SQLAlchemy>=2.0.51",
+    "structlog>=26.1.0",
+    "typing_extensions>=4.15.0",
+    "uvicorn>=0.49.0",
+    "watchfiles>=1.2.0",
+    "websockets>=16.0",
+]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

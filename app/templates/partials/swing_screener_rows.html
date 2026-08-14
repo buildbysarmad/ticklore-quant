@@ -1,0 +1,71 @@
+{% import "partials/_macros.html" as ui %}
+
+{% if candidates %}
+  {% for row in candidates %}
+  <tr>
+    <td class="num-col faint">{{ loop.index }}</td>
+    <td>
+      <a class="sym" href="/analyzer/companies/{{ row.symbol }}">{{ row.symbol }}</a>
+      {% if row.name %}
+        <div class="co-name">{{ row.name }}</div>
+      {% endif %}
+    </td>
+    <td>
+      <div class="flex flex-wrap" style="gap: 8px;">
+        {% for lens in row.lenses %}
+          {{ ui.lens_chip(lens) }}
+        {% endfor %}
+      </div>
+    </td>
+    <td class="num-col"><strong>{{ row.atr_pct | pct }}</strong></td>
+    <td class="num-col">{{ row.avg_volume | compact_volume }}</td>
+    <td class="num-col">{{ row.avg_traded_value | rupees }}</td>
+  </tr>
+  {% endfor %}
+{% else %}
+  <tr>
+    <td colspan="6">
+      <div class="table-empty">
+        No names passed both the liquidity and volatility gates with the current filters.
+        {% if not benchmark_available %}
+          <br><span class="muted small">KSE-100 benchmark missing — run
+          <code>python scripts/backfill_kse100.py</code> to enable the vs&nbsp;KSE-100 lens.</span>
+        {% endif %}
+      </div>
+    </td>
+  </tr>
+{% endif %}
+
+<span id="swing-count" hx-swap-oob="true">{{ candidates | length }} candidates</span>
+
+<div id="swing-stats" class="signal-pulse" aria-label="Swing funnel stats" hx-swap-oob="true">
+  <div class="signal-pulse__cell signal-pulse__cell--universe">
+    <span class="signal-pulse__label">Universe</span>
+    <span class="signal-pulse__value">{{ total_universe }}</span>
+    <span class="signal-pulse__sub">actively listed</span>
+  </div>
+  <div class="signal-pulse__cell signal-pulse__cell--hold">
+    <span class="signal-pulse__label">Liquidity</span>
+    <span class="signal-pulse__value">{{ total_passed_liquidity_gate }}</span>
+    <span class="signal-pulse__sub">passed gate 1</span>
+  </div>
+  <div class="signal-pulse__cell signal-pulse__cell--buy">
+    <span class="signal-pulse__label">Volatility</span>
+    <span class="signal-pulse__value">{{ total_passed_volatility_gate }}</span>
+    <span class="signal-pulse__sub">passed gate 2</span>
+  </div>
+  <div class="signal-pulse__cell signal-pulse__cell--buy">
+    <span class="signal-pulse__label">Candidates</span>
+    <span class="signal-pulse__value">{{ candidates | length }}</span>
+    <span class="signal-pulse__sub">with setup lenses</span>
+  </div>
+  <div class="signal-pulse__cell {% if benchmark_available %}signal-pulse__cell--buy{% else %}signal-pulse__cell--nodata{% endif %}">
+    <span class="signal-pulse__label">KSE-100 bench</span>
+    <span class="signal-pulse__value">{% if benchmark_available %}ON{% else %}OFF{% endif %}</span>
+    <span class="signal-pulse__sub">{% if benchmark_available %}relative-strength active{% else %}backfill needed{% endif %}</span>
+  </div>
+</div>
+
+<span id="swing-generated" class="muted small" hx-swap-oob="true" style="display:block;margin-top:-12px;margin-bottom:16px;">
+  Generated {{ generated_at | dmy }} &middot; ranked by lens count, then ATR%
+</span>

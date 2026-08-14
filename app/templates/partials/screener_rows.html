@@ -1,0 +1,84 @@
+{% import "partials/_macros.html" as ui %}
+
+{%- macro pillar_chip(label, value) -%}
+  {%- if value is not none -%}
+    {%- set v = value | float -%}
+    <span class="mono small nowrap" title="{{ label }} pillar score (0–100 percentile-based)">
+      <span class="faint">{{ label }}</span>
+      <span style="color: {% if v >= 65 %}var(--buy){% elif v >= 40 %}var(--text){% else %}var(--sell){% endif %}">{{ value | score }}</span>
+    </span>
+  {%- else -%}
+    <span class="mono small nowrap faint" title="{{ label }}: no data">{{ label }} &mdash;</span>
+  {%- endif -%}
+{%- endmacro -%}
+
+{% if rows %}
+  {% for row in rows %}
+  <tr>
+    <td>
+      <button
+        type="button"
+        class="expander-btn"
+        title="Why this score?"
+        hx-get="/analyzer/partials/screener-why/{{ row.symbol }}"
+        hx-swap="afterend"
+        hx-target="closest tr"
+        hx-trigger="click[!this.closest('tr').nextElementSibling || !this.closest('tr').nextElementSibling.classList.contains('why-row')]"
+        onclick="var n = this.closest('tr').nextElementSibling; if (n && n.classList.contains('why-row')) n.remove();"
+      >&#9662;</button>
+    </td>
+    <td class="num-col faint">{{ row.universe_rank if row.universe_rank is not none else "—" }}</td>
+    <td>
+      <a class="sym" href="/analyzer/companies/{{ row.symbol }}">{{ row.symbol }}</a>
+      <div class="co-name">{{ row.name }}</div>
+    </td>
+    <td><span class="muted small">{{ row.sector or "—" }}</span></td>
+    <td>{{ ui.signal_badge(row.signal, row.signal_strength) }}</td>
+    <td>{{ ui.conf_badge(row.confidence) }}</td>
+    <td class="num-col">
+      {% if row.signal == "INSUFFICIENT_RELIABLE_DATA" %}
+        <span class="faint" title="Score suppressed — data quality {{ row.data_quality_score | score }}/100">({{ row.composite_score | score }})</span>
+      {% else %}
+        <strong>{{ row.composite_score | score }}</strong>
+      {% endif %}
+    </td>
+    <td>
+      <div class="flex flex-wrap" style="gap: 10px;">
+        {% if row.is_bank %}
+          {{ pillar_chip("Prof", row.profitability_score) }}
+          {{ pillar_chip("Val", row.valuation_score) }}
+          {{ pillar_chip("AsQ", row.asset_quality_score) }}
+          {{ pillar_chip("Cap", row.capital_score) }}
+        {% else %}
+          {{ pillar_chip("Qual", row.quality_score) }}
+          {{ pillar_chip("Val", row.valuation_score) }}
+          {{ pillar_chip("Gro", row.growth_score) }}
+          {{ pillar_chip("Hlth", row.health_score) }}
+        {% endif %}
+      </div>
+    </td>
+    <td class="num-col">{{ row.latest_close | rupees }}</td>
+  </tr>
+  {% endfor %}
+
+  {% if offset + rows|length < total %}
+  <tr>
+    <td colspan="9" style="text-align:center; padding: 12px;">
+      <button type="button" class="btn btn--sm" data-load-more="{{ offset + limit }}">
+        Load more ({{ offset + rows|length }} of {{ total }})
+      </button>
+    </td>
+  </tr>
+  {% endif %}
+{% else %}
+  <tr>
+    <td colspan="9">
+      <div class="table-empty">
+        No companies match these filters.
+        {% if total == 0 %}If the whole screener is empty, run a rescore from <a href="/analyzer/pipeline">Data Health</a>.{% endif %}
+      </div>
+    </td>
+  </tr>
+{% endif %}
+
+<span id="screener-count" hx-swap-oob="true">{{ total }} companies</span>

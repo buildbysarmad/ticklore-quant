@@ -1,0 +1,51 @@
+{% import "partials/_macros.html" as ui %}
+<tr class="why-row">
+  <td colspan="9">
+    {% if latest %}
+      <div class="grid grid--3">
+        <div>
+          <h3 class="card__title mb-8">Pillars</h3>
+          <div class="stack" style="gap: 8px;">
+            {% if is_bank %}
+              {{ ui.meter("Profitability", latest.profitability_score) }}
+              {{ ui.meter("Valuation", latest.valuation_score) }}
+              {{ ui.meter("Asset quality", latest.asset_quality_score) }}
+              {{ ui.meter("Capital & funding", latest.capital_score) }}
+            {% else %}
+              {{ ui.meter("Quality", latest.quality_score) }}
+              {{ ui.meter("Valuation", latest.valuation_score) }}
+              {{ ui.meter("Growth", latest.growth_score) }}
+              {{ ui.meter("Health", latest.health_score) }}
+            {% endif %}
+            {{ ui.meter("Technical", latest.technical_score) }}
+          </div>
+        </div>
+        <div>
+          <h3 class="card__title mb-8">Drivers</h3>
+          {{ ui.drivers_list(drivers) }}
+        </div>
+        <div>
+          <h3 class="card__title mb-8">
+            Data coverage
+            <span class="coverage-pill">{{ coverage.present }}/{{ coverage.total }} metrics</span>
+          </h3>
+          {% if drivers.missing %}
+            <p class="small muted mb-8">Missing from source data (excluded from scoring, weights renormalized):</p>
+            <div class="flex flex-wrap" style="gap: 6px;">
+              {% for m in drivers.missing %}
+                <span class="coverage-pill" title="{{ m.pillar_label }} pillar">{{ m.label }}</span>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="small muted">All expected metrics present.</p>
+          {% endif %}
+          <div class="kv mt-8"><span class="kv__k">Data quality</span><span class="kv__v">{{ latest.data_quality_score | score }}/100</span></div>
+          <div class="kv"><span class="kv__k">Fiscal year</span><span class="kv__v">FY{{ latest.fiscal_year }}</span></div>
+          <a class="btn btn--sm mt-8" href="/analyzer/companies/{{ symbol }}">Open {{ symbol }} &rarr;</a>
+        </div>
+      </div>
+    {% else %}
+      <div class="table-empty">No score on record for {{ symbol }}.</div>
+    {% endif %}
+  </td>
+</tr>

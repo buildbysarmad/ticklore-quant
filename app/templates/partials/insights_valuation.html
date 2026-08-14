@@ -1,0 +1,67 @@
+{% if valuation %}
+<div class="card card--pad-0">
+  <div class="card__head" style="padding: 16px 18px 0;">
+    <h2 class="card__title">{{ valuation.symbol }} &mdash; fair value estimates</h2>
+    <span class="card__hint">{{ valuation.name }} &middot; current price {{ valuation.current_price | rupees }}</span>
+  </div>
+
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th class="num-col">Fair price</th>
+          <th class="num-col">vs current</th>
+          <th>Assumptions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in valuation.models %}
+        <tr>
+          <td>{{ m.model_name }}</td>
+          <td class="num-col">{{ m.fair_price | rupees }}</td>
+          <td class="num-col">
+            {% if m.upside_pct is not none %}
+              <span class="{% if m.upside_pct > 0 %}delta-up{% elif m.upside_pct < 0 %}delta-down{% else %}delta-flat{% endif %}">{{ m.upside_pct | delta }}%</span>
+            {% else %}<span class="faint">&mdash;</span>{% endif %}
+          </td>
+          <td class="muted small">{{ m.explanation }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div style="padding: 4px 18px 16px;">
+    {% if valuation.consensus_mid %}
+      <div class="kv">
+        <span class="kv__k">Consensus range (mid of available models)</span>
+        <span class="kv__v">{{ valuation.consensus_low | rupees }} &ndash; <strong>{{ valuation.consensus_mid | rupees }}</strong> &ndash; {{ valuation.consensus_high | rupees }}</span>
+      </div>
+      {% set mid_upside = ((valuation.consensus_mid - valuation.current_price) / valuation.current_price * 100) if valuation.current_price else None %}
+      {% if mid_upside is not none %}
+        <div class="kv">
+          <span class="kv__k">Mid vs current price</span>
+          <span class="kv__v">
+            <span class="{% if mid_upside > 0 %}delta-up{% elif mid_upside < 0 %}delta-down{% else %}delta-flat{% endif %}">{{ mid_upside | delta }}%</span>
+          </span>
+        </div>
+      {% endif %}
+    {% endif %}
+    {% if valuation.price_target_6m %}
+      <div class="kv">
+        <span class="kv__k">6-month EPS-growth projection</span>
+        <span class="kv__v">{{ valuation.price_target_6m | rupees }} ({{ valuation.upside_6m_pct | delta }}%)</span>
+      </div>
+    {% endif %}
+    <p class="disclaimer">
+      Mechanical extrapolations from historical multiples and growth &mdash; they know nothing about
+      news, management, or anything outside the ratios. Use the range as context, not a target.
+    </p>
+  </div>
+</div>
+{% else %}
+<div class="card">
+  <div class="table-empty">Not enough fundamental data to run valuation models for this company.</div>
+</div>
+{% endif %}

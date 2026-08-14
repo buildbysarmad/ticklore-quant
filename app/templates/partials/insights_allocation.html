@@ -1,0 +1,43 @@
+{% if allocation %}
+<div class="card">
+  <div class="card__head">
+    <h2 class="card__title">Suggested split at age {{ allocation.age }}</h2>
+    <span class="card__hint">110 &minus; age in stocks, the rest in fixed income</span>
+  </div>
+
+  <div class="alloc-bar" role="img" aria-label="{{ allocation.equity_pct | round }}% stocks, {{ allocation.fixed_income_pct | round }}% fixed income">
+    <div class="alloc-bar__equity" style="width: {{ allocation.equity_pct }}%;">
+      {% if allocation.equity_pct >= 12 %}{{ allocation.equity_pct | num }}%{% endif %}
+    </div>
+    <div class="alloc-bar__fixed" style="width: {{ allocation.fixed_income_pct }}%;">
+      {% if allocation.fixed_income_pct >= 12 %}{{ allocation.fixed_income_pct | num }}%{% endif %}
+    </div>
+  </div>
+
+  <div class="grid grid--2 mt-16">
+    <div>
+      <div class="small" style="color: var(--buy); font-weight: 700;">{{ allocation.equity_label }} &mdash; {{ allocation.equity_pct | num }}%</div>
+      <p class="muted small">KSE-100 stocks for long-term growth. Riskier, but historically the better 10-year+ compounder.</p>
+    </div>
+    <div>
+      <div class="small" style="color: var(--accent); font-weight: 700;">{{ allocation.fixed_income_label }} &mdash; {{ allocation.fixed_income_pct | num }}%</div>
+      <p class="muted small">
+        Safer instruments with steady returns{% if allocation.sbp_rate %} &mdash; currently around
+        <strong>{{ allocation.sbp_rate | pct }}</strong> per year given the SBP policy rate{% endif %}.
+      </p>
+    </div>
+  </div>
+
+  {% if allocation.sbp_explanation %}
+    <div class="kv mt-16">
+      <span class="kv__k">Market context</span>
+      <span class="kv__v" style="text-align: right;">{{ allocation.sbp_explanation }}</span>
+    </div>
+  {% endif %}
+
+  <p class="disclaimer">
+    A starting point, not a rule. Actual allocation should reflect your risk tolerance, goals,
+    income stability, and when you need the money.
+  </p>
+</div>
+{% endif %}

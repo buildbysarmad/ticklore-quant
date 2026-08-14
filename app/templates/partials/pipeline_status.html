@@ -1,0 +1,28 @@
+<div class="tiles">
+  <div class="tile">
+    <div class="tile__label">Active companies</div>
+    <div class="tile__value">{{ status.companies | num }}</div>
+  </div>
+  <div class="tile">
+    <div class="tile__label">Price rows</div>
+    <div class="tile__value {% if status.daily_prices == 0 %}tile__value--sell{% endif %}">{{ status.daily_prices | num }}</div>
+  </div>
+  <div class="tile">
+    <div class="tile__label">Annual rows</div>
+    <div class="tile__value {% if status.annual_fundamentals == 0 %}tile__value--sell{% endif %}">{{ status.annual_fundamentals | num }}</div>
+  </div>
+  <div class="tile">
+    <div class="tile__label">Quarterly rows</div>
+    <div class="tile__value {% if status.quarterly_fundamentals == 0 %}tile__value--sell{% endif %}">{{ status.quarterly_fundamentals | num }}</div>
+  </div>
+  <div class="tile">
+    <div class="tile__label">Macro snapshots</div>
+    <div class="tile__value {% if status.macro_snapshots == 0 %}tile__value--sell{% endif %}">{{ status.macro_snapshots | num }}</div>
+    <div class="tile__sub">latest {{ status.latest_macro_date | reldate }}</div>
+  </div>
+  <div class="tile">
+    <div class="tile__label">Companies scored</div>
+    <div class="tile__value {% if status.composite_scores == 0 %}tile__value--sell{% endif %}">{{ status.composite_scores | num }}</div>
+    <div class="tile__sub">last run {{ status.latest_score_at | reldate }}</div>
+  </div>
+</div>

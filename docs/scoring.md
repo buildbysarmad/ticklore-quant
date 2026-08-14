@@ -65,6 +65,23 @@ Dividend yield rank kept normal.
 | Debt/Equity | `debt_to_equity` | 35% (lower = better) |
 | Interest Coverage | `interest_coverage` | 30% |
 
+### Derived fundamentals (pkfinance gaps)
+
+pkfinance.info does not publish every column the model expects. On annual
+ingest (`app/services/ingest.py`) we derive what we can and leave the rest NULL
+(weights renormalize; the UI shows missing metrics honestly):
+
+| Field | Derivation |
+|-------|------------|
+| `total_liabilities` | `total_assets − total_equity` (None if negative) |
+| `debt_to_equity` | `long_term_debt / equity` (LT debt only — understates ST leverage) |
+| `roa` | `net_profit / total_assets × 100` |
+| `interest_coverage` | ≈ `(pre_tax + interest) / interest` using Income Tax % when available |
+| `revenue_growth_yoy` | from consecutive-year revenue when not published |
+
+Still unavailable (stay NULL): `current_ratio`, `ev_ebitda`, `roce`,
+`gross_profit` / margins, short-term debt, cash.
+
 ---
 
 ## Bank Composite Score
@@ -134,8 +151,8 @@ Layer 2: Classify trend regime
          → NEUTRAL: mixed / ranging
 
 Layer 3: Volume filter (PSX liquidity gate)
-         → Signal only valid if volume > 20-day avg × 0.8
-         → Low volume = signal downgraded one level
+         → Modifier only applies if volume > 20-day avg × 0.8
+         → Low / unconfirmed volume → technical_modifier = 0 (not a signal-level downgrade)
 
 Layer 4: Technical sub-score (0–100)
          → RSI contribution (30%)
@@ -158,7 +175,7 @@ else:
 
 ## Macro Adjustment
 
-Macro context applies a final ±10 point adjustment:
+Macro context applies a final ±10 point adjustment (uniform across the universe today — not sector-specific):
 
 ```python
 # Higher policy rate = tighten valuation multiples
@@ -167,8 +184,8 @@ policy_rate_adjustment = -((sbp_rate - 10) / 10) * 5  # -5 pts at 20% rate
 # High inflation = growth quality discount
 cpi_adjustment = -(cpi_yoy / 20) * 3  # -3 pts at 20% CPI
 
-# PKR weakness = import-heavy sectors penalized (sector-aware)
-pkr_adjustment = ...  # applied sector-specifically
+# PKR weakness vs reference (200) — applied to all companies equally
+pkr_adjustment = -((pkr_usd - 200) / 100) * 2
 
 macro_adjustment = clamp(policy_rate_adj + cpi_adj + pkr_adj, -10, +10)
 ```
@@ -177,19 +194,63 @@ macro_adjustment = clamp(policy_rate_adj + cpi_adj + pkr_adj, -10, +10)
 
 ## Final Signal Thresholds
 
-```
-composite_score >= 70  → BUY
-composite_score 45–69  → HOLD
-composite_score < 45   → SELL
+Stored as two fields on `composite_scores` (never concatenated enums like `STRONG_BUY`):
 
-Signal Strength:
-  BUY   >= 80  → STRONG BUY
-  BUY   70–79  → MODERATE BUY
-  HOLD  60–69  → WEAK BUY / HOLD
-  HOLD  45–59  → HOLD
-  SELL  35–44  → WEAK SELL
-  SELL  < 35   → STRONG SELL
 ```
+composite_score >= 80  → signal=BUY,  signal_strength=STRONG
+composite_score 70–79  → signal=BUY,  signal_strength=MODERATE
+composite_score 60–69  → signal=HOLD, signal_strength=WEAK
+composite_score 45–59  → signal=HOLD, signal_strength=MODERATE
+composite_score 35–44  → signal=SELL, signal_strength=WEAK
+composite_score < 35   → signal=SELL, signal_strength=STRONG
+
+# Hygiene override (non-bank and bank when data_quality_score is present):
+data_quality_score < SCORE_DATA_QUALITY_MIN → signal=INSUFFICIENT_RELIABLE_DATA
+```
+
+UI may format a display label such as `"STRONG BUY"` from `(signal, signal_strength)`.
+
+---
+
+## Pillar coverage + confidence
+
+Every scoring run attaches metadata so the UI never shows a naked number without
+trust context.
+
+### `pillar_coverage` (JSONB on `composite_scores`)
+
+Shape produced by `build_pillar_coverage` in the fund scorers:
+
+```json
+{
+  "quality": {
+    "metrics": { "roe": 82.5, "roce": null, "net_margin": 61.0, "roa": 55.0 }
+  },
+  "valuation": { "metrics": { "pe_ratio": 70.0, "...": "..." } },
+  "growth": { "metrics": { "...": "..." } },
+  "health": { "metrics": { "current_ratio": null, "debt_to_equity": 40.0, "..." : "..." } }
+}
+```
+
+Each metric value is its universe percentile (0–100), or `null` when the input
+was missing. Banks use profitability / asset_quality / capital pillars instead
+of quality / growth / health.
+
+### Confidence tier (`confidence` column)
+
+Computed in `app/analysis/composite.py` from `data_quality_score` + coverage
+fraction (share of non-null metrics):
+
+| Tier | Rule |
+|------|------|
+| `INSUFFICIENT` | `data_quality_score < SCORE_DATA_QUALITY_MIN` (signal overridden) |
+| `HIGH` | DQ ≥ 80 and ≥ 75% metrics present |
+| `MEDIUM` | DQ ≥ 70 and ≥ 50% metrics present |
+| `LOW` | Everything else (or DQ unknown) |
+
+The UI renders a confidence badge next to every score. Drivers
+(`app/services/drivers.py`) turn the highest/lowest percentiles into
+plain-language reasons ("ROE in top decile", "P/B expensive vs peers").
 
 ---
 

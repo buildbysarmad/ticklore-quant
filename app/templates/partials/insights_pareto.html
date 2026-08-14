@@ -1,0 +1,54 @@
+{% if pareto and pareto.items %}
+<div class="card card--pad-0">
+  <div class="card__head" style="padding: 16px 18px 0;">
+    <h2 class="card__title">
+      {% if pareto.analysis_type == 'returns' %}1-year returns concentration{% else %}30-day volume concentration{% endif %}
+    </h2>
+    <span class="card__hint">
+      the top {{ pareto.top_20_count }} names (20% of the universe) account for the bulk of
+      {% if pareto.analysis_type == 'returns' %}positive returns{% else %}trading volume{% endif %}
+      &middot; highlighted rows are that top 20%
+    </span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th class="num-col">#</th>
+          <th>Company</th>
+          <th class="num-col">{% if pareto.analysis_type == 'returns' %}Return{% else %}Volume{% endif %}</th>
+          <th class="num-col">Cumulative</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in pareto.items %}
+        <tr{% if loop.index <= pareto.top_20_count %} style="background: color-mix(in srgb, var(--accent) 6%, transparent);"{% endif %}>
+          <td class="num-col faint">{{ loop.index }}</td>
+          <td>
+            <a class="sym" href="/analyzer/companies/{{ item.symbol }}">{{ item.symbol }}</a>
+            <div class="co-name">{{ item.name }}</div>
+          </td>
+          <td class="num-col">
+            {% if pareto.analysis_type == 'returns' %}
+              <span class="{% if item.value > 0 %}delta-up{% elif item.value < 0 %}delta-down{% else %}delta-flat{% endif %}">{{ item.value | pct }}</span>
+            {% else %}
+              {{ item.value | compact_volume }} shares
+            {% endif %}
+          </td>
+          <td class="num-col">
+            <div class="meter" style="min-width: 140px;">
+              <div class="meter__track"><div class="meter__fill meter__fill--mid" style="width: {{ [item.cumulative_pct, 100] | min }}%"></div></div>
+              <span class="meter__value">{{ item.cumulative_pct | pct }}</span>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card">
+  <div class="table-empty">No data &mdash; backfill price history from <a href="/analyzer/pipeline">Data Health</a> first.</div>
+</div>
+{% endif %}

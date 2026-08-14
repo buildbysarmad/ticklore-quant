@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}ticklore-quant{% endblock %} · PSX Signal Desk</title>
+  <link rel="stylesheet" href="/analyzer/static/css/main.css?v=4">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="/analyzer/">
+    <span class="brand__name">ticklore·quant</span>
+    <span class="brand__tag">admin</span>
+  </a>
+
+  <nav class="topnav" aria-label="Primary">
+    <a href="/analyzer/" class="topnav__link {% if active_page == 'today' %}topnav__link--active{% endif %}">Today</a>
+    <a href="/analyzer/screener" class="topnav__link {% if active_page == 'screener' %}topnav__link--active{% endif %}">Screener</a>
+    <a href="/analyzer/watchlist" class="topnav__link {% if active_page == 'watchlist' %}topnav__link--active{% endif %}">Watchlist</a>
+    <a href="/analyzer/compare" class="topnav__link {% if active_page == 'compare' %}topnav__link--active{% endif %}">Compare</a>
+    <a href="/analyzer/insights" class="topnav__link {% if active_page == 'insights' %}topnav__link--active{% endif %}">Insights</a>
+    <a href="/analyzer/pipeline" class="topnav__link topnav__link--admin {% if active_page == 'pipeline' %}topnav__link--active{% endif %}">Data Health</a>
+  </nav>
+
+  <div class="search" id="global-search">
+    <span class="search__icon" aria-hidden="true">&#8981;</span>
+    <input
+      type="search"
+      class="search__input"
+      placeholder="Search symbol or company&hellip;"
+      name="q"
+      autocomplete="off"
+      hx-get="/analyzer/partials/search"
+      hx-trigger="input changed delay:250ms, focus"
+      hx-target="#search-results"
+      hx-swap="innerHTML"
+      aria-label="Search companies"
+    >
+    <div class="search__results" id="search-results"></div>
+  </div>
+</header>
+
+<div class="admin-banner" role="note">
+  <strong>Background scoring engine.</strong>
+  For daily use open
+  <a href="{{ ticklore_web_url }}">Ticklore</a>
+  &mdash;
+  <a href="{{ ticklore_web_url }}/screener">Screener</a>,
+  <a href="{{ ticklore_web_url }}/scanner">Swing Scanner</a>,
+  <a href="{{ ticklore_web_url }}/market/fundamentals">Fundamentals</a>.
+  This UI is for data health and deep-dive research only.
+</div>
+
+<div
+  class="market-strip"
+  hx-get="/analyzer/partials/market-strip"
+  hx-trigger="load, every 120s"
+  hx-swap="innerHTML"
+>
+  <span class="loading">loading market context&hellip;</span>
+</div>
+
+<main class="main">
+  {% block content %}{% endblock %}
+</main>
+
+<script src="/analyzer/static/js/htmx.min.js"></script>
+<script>
+// Close the search dropdown when clicking elsewhere or pressing Escape.
+(function () {
+  var box = document.getElementById('global-search');
+  var results = document.getElementById('search-results');
+  if (!box || !results) return;
+  document.addEventListener('click', function (e) {
+    if (!box.contains(e.target)) results.innerHTML = '';
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') results.innerHTML = '';
+  });
+})();
+</script>
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

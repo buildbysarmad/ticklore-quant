@@ -97,10 +97,13 @@ function Invoke-TqQuiet {
         [Parameter(Mandatory)]
         [scriptblock]$Command
     )
+    # Set Continue so that docker/native stderr lines captured via 2>&1 don't
+    # become ErrorRecord objects that throw under $ErrorActionPreference="Stop".
+    $ErrorActionPreference = "Continue"
     $output = & $Command 2>&1
     if ($LASTEXITCODE -ne 0) {
         Write-TqWarn "$Label failed (exit $LASTEXITCODE)"
-        $output | ForEach-Object { Write-TqHint "$_" }
+        $output | Where-Object { "$_" -ne "" } | ForEach-Object { Write-TqHint "$_" }
         throw "$Label failed"
     }
 }

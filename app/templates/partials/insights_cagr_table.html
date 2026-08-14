@@ -1,0 +1,34 @@
+{%- macro growth_cell(v) -%}
+  {%- if v is not none -%}
+    <span class="{% if v > 0 %}delta-up{% elif v < 0 %}delta-down{% else %}delta-flat{% endif %}">{{ v | pct }}</span>
+  {%- else -%}
+    <span class="faint">&mdash;</span>
+  {%- endif -%}
+{%- endmacro -%}
+
+{% for row in rows %}
+<tr style="cursor: pointer;" onclick="loadCagrDetail('{{ row.symbol }}')" title="Click for the full growth breakdown">
+  <td>
+    <a class="sym" href="/analyzer/companies/{{ row.symbol }}" onclick="event.stopPropagation();">{{ row.symbol }}</a>
+    <div class="co-name">{{ row.name }}</div>
+  </td>
+  <td><span class="muted small">{{ row.sector or "&mdash;" | safe }}</span></td>
+  <td class="num-col">{{ row.current_price | rupees(0) }}</td>
+  <td class="num-col">{{ growth_cell(row.price_cagr_1y) }}</td>
+  <td class="num-col">{{ growth_cell(row.price_cagr_3y) }}</td>
+  <td class="num-col">{{ growth_cell(row.price_cagr_5y) }}</td>
+  <td class="num-col">
+    {% if row.rule_of_72 is not none %}
+      {% set yrs = row.rule_of_72 | int %}
+      {% set mos = ((row.rule_of_72 - yrs) * 12) | round | int %}
+      {% if yrs > 0 %}{{ yrs }}y {% endif %}{{ mos }}m
+    {% else %}<span class="faint">&mdash;</span>{% endif %}
+  </td>
+</tr>
+{% else %}
+<tr>
+  <td colspan="7">
+    <div class="table-empty">No CAGR data &mdash; backfill price history from <a href="/analyzer/pipeline">Data Health</a> first.</div>
+  </td>
+</tr>
+{% endfor %}

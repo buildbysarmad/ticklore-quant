@@ -50,7 +50,7 @@ if (Test-Path $pidFile) {
     if ($raw -match '^\d+$') {
         $devPid = [int]$raw
         Write-TqOk "Stopping uvicorn (PID $devPid)"
-        & taskkill /PID $devPid /T /F 2>$null | Out-Null
+        try { taskkill /PID $devPid /T /F 2>&1 | Out-Null } catch {}
         Stop-Process -Id $devPid -Force -ErrorAction SilentlyContinue
     }
     Remove-Item $pidFile -Force -ErrorAction SilentlyContinue
@@ -85,6 +85,7 @@ if ($WipeData) {
     Write-TqOk "Postgres data kept in .data/postgres (use -WipeData to reset)"
 }
 
-Write-TqStoppedService -Name "ticklore-quant" -Endpoint "http://localhost:$($env:TQ_PORT ?? '28402')"
+$_stopPort = if ($env:TQ_PORT) { $env:TQ_PORT } else { "28402" }
+Write-TqStoppedService -Name "ticklore-quant" -Endpoint "http://localhost:$_stopPort"
 Write-TqLog ""
 Write-TqLog "ticklore-quant stopped." -Color Yellow

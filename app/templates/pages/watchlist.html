@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% import "partials/_macros.html" as ui %}
+{% block title %}Watchlist{% endblock %}
+
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Watchlist</h1>
+    <p class="muted">Your picks, with how each call has aged since you added it.</p>
+  </div>
+</div>
+
+<div class="grid grid--main-side">
+
+  <div class="stack">
+    <div class="card">
+      <div class="card__head">
+        <h2 class="card__title">Add a company</h2>
+        <span class="card__hint">score and signal are snapshotted at the moment you add</span>
+      </div>
+      <input
+        type="search"
+        class="input"
+        placeholder="Type a symbol or company name&hellip;"
+        name="q"
+        autocomplete="off"
+        hx-get="/analyzer/partials/watchlist-search"
+        hx-trigger="input changed delay:250ms"
+        hx-target="#watchlist-add-results"
+        hx-swap="innerHTML"
+        aria-label="Search companies to watch"
+      >
+      <div id="watchlist-add-results"></div>
+    </div>
+
+    <div class="card card--pad-0">
+      <div class="card__head" style="padding: 16px 18px 0;">
+        <h2 class="card__title">Watched companies</h2>
+        <span class="card__hint">{{ items | length }} name{{ "s" if items | length != 1 }}</span>
+      </div>
+      <div id="watchlist-table">
+        {% with items=items %}{% include "partials/watchlist_table.html" %}{% endwith %}
+      </div>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card__head">
+        <h2 class="card__title">Signal flips &mdash; your names</h2>
+        <span class="card__hint">latest vs previous run</span>
+      </div>
+      {% if my_flips %}
+        <div class="feed">
+          {% for c in my_flips %}
+            <div class="feed__row">
+              <a class="feed__sym" href="/analyzer/companies/{{ c.symbol }}">{{ c.symbol }}</a>
+              <span class="feed__what">
+                {{ ui.signal_badge(c.prev_signal) }} &rarr; {{ ui.signal_badge(c.signal) }}
+              </span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="feed__empty">No watched name flipped signal between the last two runs.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h2 class="card__title">Movers &mdash; your names</h2>
+        <span class="card__hint">score change, latest vs previous run</span>
+      </div>
+      {% if my_movers %}
+        <div class="feed">
+          {% for c in my_movers %}
+            <div class="feed__row">
+              <a class="feed__sym" href="/analyzer/companies/{{ c.symbol }}">{{ c.symbol }}</a>
+              <span class="feed__what">{{ c.prev_score | score }} &rarr; {{ c.composite_score | score }}</span>
+              {{ ui.delta_cell(c.delta) }}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="feed__empty">No meaningful score moves among your watched names.</div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,12 @@
+{% import "partials/_macros.html" as ui %}
+{% if results %}
+  {% for r in results %}
+    <a class="search-hit" href="/analyzer/companies/{{ r.symbol }}">
+      <span class="search-hit__symbol">{{ r.symbol }}</span>
+      <span class="search-hit__name">{{ r.name }}</span>
+      {{ ui.signal_badge(r.signal) }}
+    </a>
+  {% endfor %}
+{% elif query %}
+  <div class="search-hit__empty">No companies match &ldquo;{{ query }}&rdquo;</div>
+{% endif %}

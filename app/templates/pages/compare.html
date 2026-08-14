@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Compare{% endblock %}
+
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Compare</h1>
+    <p class="muted">Two companies, side by side &mdash; verdicts, pillar deltas, and a shared-axis radar.</p>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="compare-controls">
+    <div class="compare-controls__field">
+      <label class="small muted" for="sym-a">Company A</label>
+      <input type="text" id="sym-a" class="input mono" placeholder="Symbol or name&hellip;"
+             list="hints-a" value="{{ sym_a }}" autocomplete="off" spellcheck="false">
+      <datalist id="hints-a"></datalist>
+    </div>
+    <span class="compare-controls__vs mono">vs</span>
+    <div class="compare-controls__field">
+      <label class="small muted" for="sym-b">Company B</label>
+      <input type="text" id="sym-b" class="input mono" placeholder="Symbol or name&hellip;"
+             list="hints-b" value="{{ sym_b }}" autocomplete="off" spellcheck="false">
+      <datalist id="hints-b"></datalist>
+    </div>
+    <button class="btn btn--primary" type="button" id="compare-apply">Compare</button>
+  </div>
+</div>
+
+<div id="compare-panel">
+  {% include "partials/compare_panel.html" %}
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.plot.ly/plotly-basic-2.27.0.min.js" charset="utf-8"></script>
+<script>
+// Radar renderer, called by the compare panel partial after each swap.
+// Axes are restricted to pillars BOTH companies have (shared axis set); with a
+// single company, its own axes are used.
+window.renderCompareRadar = function (scoreA, scoreB, symA, symB) {
+  var chart = document.getElementById('radar-chart');
+  var empty = document.getElementById('radar-empty');
+  if (!chart) return;
+
+  var AXES = [
+    ['Quality', 'quality_score'],
+    ['Profitability', 'profitability_score'],
+    ['Valuation', 'valuation_score'],
+    ['Growth', 'growth_score'],
+    ['Health', 'health_score'],
+    ['Asset quality', 'asset_quality_score'],
+    ['Capital', 'capital_score'],
+    ['Technical', 'technical_score']
+  ];
+
+  function axesOf(s) {
+    return AXES.filter(function (a) { return s && s[a[1]] != null; });
+  }
+  var axes;
+  if (scoreA && scoreB) {
+    var bKeys = axesOf(scoreB).map(function (a) { return a[1]; });
+    axes = axesOf(scoreA).filter(function (a) { return bKeys.indexOf(a[1]) !== -1; });
+  } else {
+    axes = axesOf(scoreA || scoreB);
+  }
+  if (axes.length < 3) {
+    if (empty) empty.hidden = false;
+    Plotly.purge(chart);
+    return;
+  }
+
+  var labels = axes.map(function (a) { return a[0]; });
+  function trace(s, sym, color, fill) {
+    var r = axes.map(function (a) { return parseFloat(s[a[1]]); });
+    return {
+      type: 'scatterpolar',
+      r: r.concat([r[0]]),
+      theta: labels.concat([labels[0]]),
+      fill: 'toself',
+      name: sym,
+      line: { color: color },
+      fillcolor: fill
+    };
+  }
+  var traces = [];
+  if (scoreA) traces.push(trace(scoreA, symA || 'A', '#5b9dff', 'rgba(91,157,255,0.14)'));
+  if (scoreB) traces.push(trace(scoreB, symB || 'B', '#34d399', 'rgba(52,211,153,0.12)'));
+
+  Plotly.newPlot(chart, traces, {
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    font: { color: '#93a0b4', family: 'ui-monospace, Menlo, Consolas, monospace', size: 10 },
+    polar: {
+      bgcolor: 'rgba(0,0,0,0)',
+      radialaxis: { range: [0, 100], gridcolor: '#232b37', color: '#5d6b80' },
+      angularaxis: { gridcolor: '#232b37', color: '#93a0b4' }
+    },
+    legend: { bgcolor: 'transparent' },
+    margin: { t: 24, r: 24, b: 24, l: 24 },
+    showlegend: true
+  }, { responsive: true, displayModeBar: false });
+};
+
+// Typeahead: fill each input's datalist from the search endpoint.
+function wireTypeahead(inputId, listId) {
+  var input = document.getElementById(inputId);
+  var list = document.getElementById(listId);
+  var timer = null;
+  input.addEventListener('input', function () {
+    clearTimeout(timer);
+    var q = input.value.trim();
+    if (q.length < 1) return;
+    timer = setTimeout(function () {
+      fetch('/analyzer/companies/search?q=' + encodeURIComponent(q))
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (hits) {
+          list.innerHTML = '';
+          hits.forEach(function (h) {
+            var opt = document.createElement('option');
+            opt.value = h.symbol;
+            opt.label = h.symbol + ' — ' + h.name;
+            list.appendChild(opt);
+          });
+        })
+        .catch(function () {});
+    }, 200);
+  });
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') applyCompare();
+  });
+}
+wireTypeahead('sym-a', 'hints-a');
+wireTypeahead('sym-b', 'hints-b');
+
+function applyCompare() {
+  var a = document.getElementById('sym-a').value.trim().toUpperCase();
+  var b = document.getElementById('sym-b').value.trim().toUpperCase();
+  if (!a && !b) return;
+  var params = new URLSearchParams();
+  if (a) params.set('sym_a', a);
+  if (b) params.set('sym_b', b);
+  history.replaceState(null, '', '/analyzer/compare?' + params.toString());
+  htmx.ajax('GET', '/analyzer/partials/compare-panel?' + params.toString(), {
+    target: '#compare-panel',
+    swap: 'innerHTML'
+  });
+}
+document.getElementById('compare-apply').addEventListener('click', applyCompare);
+
+// Initial radar for the server-rendered panel (queued before this script ran)
+if (window.__pendingRadar) {
+  window.renderCompareRadar.apply(null, window.__pendingRadar);
+  delete window.__pendingRadar;
+}
+</script>
+{% endblock %}

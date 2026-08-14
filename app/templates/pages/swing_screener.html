@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Swing Screener (deprecated){% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Swing screener moved</h1>
+    <p class="page-head__sub">
+      Technical swing setups now live in Ticklore&rsquo;s Swing Scanner — same price data,
+      integrated with your watchlist and trading journal.
+    </p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="empty-state">
+    <div class="empty-state__title">Use Ticklore instead</div>
+    <p>
+      This duplicate screener scanned 500+ symbols on every page load and overlapped with
+      Ticklore&rsquo;s own swing scanner. It&rsquo;s retired from the nav to reduce confusion.
+    </p>
+    <div class="flex" style="gap:12px;justify-content:center;margin-top:16px;">
+      <a class="btn btn--primary" href="{{ ticklore_web_url }}/scanner">Open Swing Scanner</a>
+      <a class="btn btn--ghost" href="{{ ticklore_web_url }}/screener">Hybrid Screener</a>
+    </div>
+    <p class="muted small" style="margin-top:20px;">
+      API clients can still call <code>GET /analyzer/swing-screener</code> (JSON, 15&nbsp;min cache).
+      Operators: <a href="/analyzer/pipeline">Data Health</a> for ingest status.
+    </p>
+  </div>
+</div>
+{% endblock %}

@@ -24,10 +24,52 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.core.config import settings
+from app.core.constants import SHELL_SYMBOL_DENYLIST
 from app.core.db import async_session_factory, engine
 from app.core.logging import configure_logging
-from app.models.company import Company
+from app.models.company import Company, LISTING_STATUS_DELISTED, LISTING_STATUS_NORMAL
 from app.models.sector import Sector
+from app.services.company_hygiene_service import run_company_hygiene
+
+
+def _company_upsert_values(
+    symbol: str,
+    name: str,
+    sector_id: int | None,
+    today,
+) -> dict:
+    if symbol in SHELL_SYMBOL_DENYLIST:
+        return {
+            "symbol": symbol,
+            "name": name,
+            "sector_id": sector_id,
+            "is_bank": False,
+            "is_active": False,
+            "listing_status": LISTING_STATUS_DELISTED,
+            "listing_status_as_of": today,
+        }
+    return {
+        "symbol": symbol,
+        "name": name,
+        "sector_id": sector_id,
+        "is_bank": False,
+        "is_active": True,
+        "listing_status": LISTING_STATUS_NORMAL,
+        "listing_status_as_of": today,
+    }
+
+
+def _company_upsert_update(symbol: str, name: str, sector_id: int | None, today) -> dict:
+    base = {"name": name, "sector_id": sector_id}
+    if symbol not in SHELL_SYMBOL_DENYLIST:
+        base.update(
+            {
+                "is_active": True,
+                "listing_status": LISTING_STATUS_NORMAL,
+                "listing_status_as_of": today,
+            }
+        )
+    return base
 
 _PSX_SYMBOLS_URL = "https://dps.psx.com.pk/symbols"
 _PSX_HEADERS = {
@@ -89,6 +131,9 @@ async def _run(dry_run: bool) -> None:
         return
 
     print(f"Upserting {len(sector_names)} sectors...")
+    from datetime import date as _date
+    today = _date.today()
+
     async with async_session_factory() as db:
         async with db.begin():
             for sector_name in sector_names:
@@ -128,18 +173,10 @@ async def _run(dry_run: bool) -> None:
                 active_symbols.add(symbol)
 
                 stmt = pg_insert(Company).values(
-                    symbol=symbol,
-                    name=name,
-                    sector_id=sector_id,
-                    is_bank=False,
-                    is_active=True,
+                    **_company_upsert_values(symbol, name, sector_id, today)
                 ).on_conflict_do_update(
                     index_elements=["symbol"],
-                    set_={
-                        "name": name,
-                        "sector_id": sector_id,
-                        "is_active": True,
-                    },
+                    set_=_company_upsert_update(symbol, name, sector_id, today),
                 )
                 await db.execute(stmt)
 
@@ -155,7 +192,7 @@ async def _run(dry_run: bool) -> None:
                 await db.execute(
                     update(Company)
                     .where(Company.symbol.in_(list(delisted)))
-                    .values(is_active=False)
+                    .values(is_active=False, listing_status=LISTING_STATUS_DELISTED, listing_status_as_of=today)
                 )
                 print(
                     f"Deactivated {len(delisted)} delisted: "
@@ -163,6 +200,21 @@ async def _run(dry_run: bool) -> None:
                 )
             else:
                 print("No delistings detected.")
+
+    print("Running company hygiene (denylist + illiquid)...")
+    async with async_session_factory() as db:
+        async with db.begin():
+            hygiene = await run_company_hygiene(db)
+    deactivated = hygiene.get("deactivated_symbols", [])
+    if deactivated:
+        print(
+            f"Hygiene deactivated {len(deactivated)}: "
+            f"{', '.join(deactivated)}"
+        )
+    print(
+        f"Purged {hygiene.get('scores_purged', 0)} stale scores, "
+        f"removed {hygiene.get('watchlist_pruned', 0)} watchlist rows"
+    )
 
     print(f"Done. {len(active_symbols)} active companies in database.")
     log.info(

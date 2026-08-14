@@ -1,0 +1,35 @@
+<details class="score-legend">
+  <summary>What do these numbers mean?</summary>
+  <dl class="score-legend__grid">
+    <div>
+      <dt>Composite score (0–100)</dt>
+      <dd>Percentile rank vs the KSE-100 universe on fundamentals — not a profit probability.</dd>
+    </div>
+    <div>
+      <dt>BUY / HOLD / SELL</dt>
+      <dd>Screening label from the composite. &ge;80 BUY, 60–69 weak HOLD, &lt;35 strong SELL.</dd>
+    </div>
+    <div>
+      <dt>Confidence</dt>
+      <dd>HIGH / MEDIUM / LOW from data completeness. INSUFFICIENT → no call issued.</dd>
+    </div>
+    <div>
+      <dt>Pillar meters</dt>
+      <dd>Quality, Valuation, Growth, Health — each 0–100 vs peers (banks use a different pillar set).</dd>
+    </div>
+    <div>
+      <dt>Universe rank</dt>
+      <dd>Where this stock sits among all scored names (1 = highest composite).</dd>
+    </div>
+    <div>
+      <dt>Data quality</dt>
+      <dd>How trustworthy the underlying pkfinance inputs are. Below 60 → signal withheld.</dd>
+    </div>
+  </dl>
+  <p class="muted small" style="margin:12px 0 0;">
+    Daily use: open <a href="{{ ticklore_web_url }}/screener">Ticklore Screener</a>
+    (technical + quant) and
+    <a href="{{ ticklore_web_url }}/scanner">Swing Scanner</a> (price-action signals).
+    This desk is the scoring engine admin view.
+  </p>
+</details>

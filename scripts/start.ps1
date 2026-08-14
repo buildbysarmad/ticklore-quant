@@ -82,12 +82,12 @@ function Show-RunningServices {
         [int]$DevPid = 0
     )
     $appPort = if ($env:TQ_PORT) { $env:TQ_PORT } else { "28402" }
-    $pgPort  = if ($env:POSTGRES_HOST_PORT) { $env:POSTGRES_HOST_PORT } else { "28432" }
+    $pgPort  = if ($env:DB_PORT) { $env:DB_PORT } elseif ($env:POSTGRES_HOST_PORT) { $env:POSTGRES_HOST_PORT } else { "5434" }
 
     Write-TqServicesHeader "Running services"
     Write-TqService -Name "Postgres"          -Endpoint "postgresql://$($env:POSTGRES_USER)@localhost:$pgPort/$($env:POSTGRES_DB)"
-    Write-TqService -Name "ticklore-quant UI" -Endpoint "http://localhost:$appPort"
-    Write-TqService -Name "ticklore-quant API"-Endpoint "http://localhost:$appPort/api/health"
+    Write-TqService -Name "ticklore-quant UI" -Endpoint "http://localhost:$appPort/analyzer/"
+    Write-TqService -Name "ticklore-quant API"-Endpoint "http://localhost:$appPort/analyzer/health"
 
     if ($DevMode -eq "foreground") {
         Write-TqHint "uvicorn: foreground (Ctrl+C to stop)"
@@ -122,7 +122,7 @@ Invoke-TqQuiet -Label "Docker infrastructure" -Command { docker compose up -d db
 Write-TqOk "Postgres healthy"
 
 if ($DockerOnly) {
-    $pgPort = if ($env:POSTGRES_HOST_PORT) { $env:POSTGRES_HOST_PORT } else { "28432" }
+    $pgPort = if ($env:DB_PORT) { $env:DB_PORT } elseif ($env:POSTGRES_HOST_PORT) { $env:POSTGRES_HOST_PORT } else { "5434" }
     Write-TqServicesHeader "Docker-only mode"
     Write-TqService -Name "Postgres" -Endpoint "postgresql://$($env:POSTGRES_USER)@localhost:$pgPort/$($env:POSTGRES_DB)"
     Write-TqHint "Next: uv run alembic upgrade head && uv run python scripts/seed_companies.py && uv run uvicorn app.main:app --reload --port 28402"
@@ -143,7 +143,7 @@ Write-TqOk "Dependencies installed"
 
 Write-TqStep $step "Run database migrations (alembic upgrade head)"
 $step++
-Invoke-TqQuiet -Label "Alembic migrations" -Command { uv run alembic upgrade head }
+Invoke-TqQuiet -Label "Alembic migrations" -Command { uv run python -m alembic upgrade head }
 Write-TqOk "Migrations applied"
 
 Write-TqStep $step "Seed KSE-100 companies"
@@ -164,7 +164,7 @@ if (Test-Path $pidFile) {
     $oldPid = Get-Content $pidFile -Raw
     if ($oldPid -match '^\d+$') {
         Write-TqWarn "Stopping previous uvicorn process (PID $oldPid)"
-        taskkill /PID ([int]$oldPid) /T /F 2>$null | Out-Null
+        try { taskkill /PID ([int]$oldPid) /T /F 2>&1 | Out-Null } catch {}
         Stop-Process -Id ([int]$oldPid) -Force -ErrorAction SilentlyContinue
     }
     Remove-Item $pidFile -Force -ErrorAction SilentlyContinue
@@ -183,7 +183,7 @@ if ($Foreground) {
     $devMode = "foreground"
     Show-RunningServices -DevMode $devMode
     Write-TqLog "Running uvicorn in foreground (Ctrl+C to stop)..." -Color Cyan
-    uv run uvicorn $uvicornArgs.Split(" ")
+    uv run python -m uvicorn $uvicornArgs.Split(" ")
     exit 0
 }
 
@@ -191,7 +191,7 @@ $logDir  = Join-Path $dataRoot "logs"
 $logFile = Join-Path $logDir "dev.log"
 
 $proc = Start-Process -FilePath "pwsh" `
-    -ArgumentList "-NoProfile", "-WindowStyle", "Hidden", "-Command", "uv run uvicorn $uvicornArgs *>> '$logFile'" `
+    -ArgumentList "-NoProfile", "-WindowStyle", "Hidden", "-Command", "uv run python -m uvicorn $uvicornArgs *>> '$logFile'" `
     -WorkingDirectory $Root.Path `
     -PassThru -WindowStyle Hidden
 

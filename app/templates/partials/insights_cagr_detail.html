@@ -1,0 +1,54 @@
+{%- macro growth_cell(v) -%}
+  {%- if v is not none -%}
+    {%- set p = v * 100 -%}
+    <span class="{% if p > 0 %}delta-up{% elif p < 0 %}delta-down{% else %}delta-flat{% endif %}">{{ p | pct }}</span>
+  {%- else -%}
+    <span class="faint">&mdash;</span>
+  {%- endif -%}
+{%- endmacro -%}
+
+{% if cagr %}
+<div class="card card--pad-0">
+  <div class="card__head" style="padding: 16px 18px 0;">
+    <h2 class="card__title">{{ cagr.symbol }} &mdash; growth breakdown</h2>
+    <span class="card__hint">{{ cagr.name }}</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th class="num-col">1Y CAGR</th>
+          <th class="num-col">3Y CAGR</th>
+          <th class="num-col">5Y CAGR</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in cagr.metrics %}
+        <tr>
+          <td class="muted">{{ m.label }}</td>
+          <td class="num-col">{{ growth_cell(m.cagr_1y) }}</td>
+          <td class="num-col">{{ growth_cell(m.cagr_3y) }}</td>
+          <td class="num-col">{{ growth_cell(m.cagr_5y) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if cagr.rule_of_72_1y or cagr.rule_of_72_3y or cagr.rule_of_72_5y %}
+    {% macro r72_fmt(val) %}{% set yrs = val | int %}{% set mos = ((val - yrs) * 12) | round | int %}{% if yrs > 0 %}{{ yrs }} year{{ 's' if yrs != 1 }}{% endif %}{% if mos > 0 %}{% if yrs > 0 %} {% endif %}{{ mos }} month{{ 's' if mos != 1 }}{% endif %}{% endmacro %}
+    <p class="disclaimer" style="margin: 12px 18px 16px;">
+      Rule of 72:
+      {% if cagr.rule_of_72_1y %}at the 1-year growth rate this investment doubles in <strong>{{ r72_fmt(cagr.rule_of_72_1y) }}</strong>.
+      {% elif cagr.rule_of_72_3y %}at the 3-year average growth rate this investment doubles in <strong>{{ r72_fmt(cagr.rule_of_72_3y) }}</strong>.
+      {% elif cagr.rule_of_72_5y %}at the 5-year average growth rate this investment doubles in <strong>{{ r72_fmt(cagr.rule_of_72_5y) }}</strong>.
+      {% endif %}
+      Past growth does not guarantee future growth.
+    </p>
+  {% endif %}
+</div>
+{% else %}
+<div class="card">
+  <div class="table-empty">No growth data available for this company.</div>
+</div>
+{% endif %}

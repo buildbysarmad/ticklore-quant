@@ -1,0 +1,373 @@
+{% extends "base.html" %}
+{% import "partials/_macros.html" as ui %}
+{% block title %}{{ company.symbol }}{% endblock %}
+
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <div class="flex flex-wrap">
+      <h1 class="mono" style="margin:0;">{{ company.symbol }}</h1>
+      <span class="muted">{{ company.name }}</span>
+    </div>
+    <div class="flex flex-wrap mt-8">
+      {% if company.sector_name %}<span class="chip">{{ company.sector_name }}</span>{% endif %}
+      {% if company.is_bank %}<span class="chip" title="Scored on the bank track: Profitability / Asset quality / Capital">Bank</span>{% endif %}
+      {% if company.listing_status and company.listing_status != "NORMAL" %}
+        <span class="chip" style="color: var(--sell);">{{ company.listing_status }}</span>
+      {% elif not company.is_active %}
+        <span class="chip" style="color: var(--sell);">Inactive</span>
+      {% endif %}
+      <span class="chip mono">{{ company.latest_close | rupees }}</span>
+    </div>
+  </div>
+  <div class="flex">
+    {% if company.is_active and company.listing_status == "NORMAL" %}
+      {% include "partials/watchlist_button.html" with context %}
+      <a class="btn btn--sm btn--ghost" href="/analyzer/compare?sym_a={{ company.symbol }}">Compare &rarr;</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if company.listing_status != "NORMAL" or not company.is_active %}
+<div class="card mb-16" style="border-color: color-mix(in srgb, var(--sell) 40%, var(--border));">
+  <div class="empty-state" style="padding: 16px;">
+    <div class="empty-state__title">Not actively listed on PSX</div>
+    <p class="muted" style="margin:0;">
+      This symbol is marked
+      <strong>{{ company.listing_status or "INACTIVE" }}</strong>
+      and is excluded from the screener, Today desk, and search.
+      Any score shown below may be stale from a prior run.
+    </p>
+  </div>
+</div>
+{% endif %}
+
+{% if latest_score %}
+<div class="grid grid--main-side mb-16">
+
+  <div class="card">
+    <div class="card__head">
+      <h2 class="card__title">Verdict</h2>
+      <span class="card__hint">scored {{ latest_score.scored_at | reldate }} on FY{{ latest_score.fiscal_year }} data</span>
+    </div>
+    <div class="verdict">
+      {% if latest_score.signal == "INSUFFICIENT_RELIABLE_DATA" %}
+        <div class="verdict__score verdict__score--nodata">NO CALL</div>
+        <div class="verdict__meta">
+          {{ ui.conf_badge(latest_score.confidence) }}
+          <span class="muted small">
+            Data quality {{ latest_score.data_quality_score | score }}/100 is below the trust threshold,
+            so no buy/sell call is issued. Raw composite would be {{ latest_score.composite_score | score }}.
+          </span>
+        </div>
+      {% else %}
+        <div class="verdict__score verdict__score--{{ ui.score_class(latest_score.signal) }}">{{ latest_score.composite_score | score }}</div>
+        <div class="verdict__meta">
+          <div class="flex">
+            {{ ui.signal_badge(latest_score.signal, latest_score.signal_strength) }}
+            {{ ui.conf_badge(latest_score.confidence) }}
+          </div>
+          <span class="muted small">
+            Rank {{ latest_score.universe_rank }} in universe{% if latest_score.sector_rank %},
+            {{ latest_score.sector_rank }} in sector{% endif %}
+            &middot; data quality {{ latest_score.data_quality_score | score }}/100
+          </span>
+        </div>
+      {% endif %}
+    </div>
+    <div class="mt-16">
+      {{ ui.drivers_list(drivers) }}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head">
+      <h2 class="card__title">Pillars</h2>
+      <span class="coverage-pill">{{ coverage.present }}/{{ coverage.total }} metrics</span>
+    </div>
+    <div class="stack" style="gap: 8px;">
+      {% if company.is_bank %}
+        {{ ui.meter("Profitability", latest_score.profitability_score) }}
+        {{ ui.meter("Valuation", latest_score.valuation_score) }}
+        {{ ui.meter("Asset quality", latest_score.asset_quality_score) }}
+        {{ ui.meter("Capital & funding", latest_score.capital_score) }}
+      {% else %}
+        {{ ui.meter("Quality", latest_score.quality_score) }}
+        {{ ui.meter("Valuation", latest_score.valuation_score) }}
+        {{ ui.meter("Growth", latest_score.growth_score) }}
+        {{ ui.meter("Health", latest_score.health_score) }}
+      {% endif %}
+      {{ ui.meter("Technical", latest_score.technical_score) }}
+    </div>
+    <div class="kv mt-8">
+      <span class="kv__k">Macro adjustment</span>
+      <span class="kv__v">{{ latest_score.macro_adjustment | delta }} pts</span>
+    </div>
+  </div>
+
+</div>
+{% else %}
+<div class="card mb-16">
+  <div class="empty-state">
+    <div class="empty-state__title">Not scored yet</div>
+    <p>This company has no composite score. It may be missing fundamentals, or be excluded by scoring gates (negative equity, illiquidity, too much missing data).</p>
+    <a class="btn mt-8" href="/analyzer/pipeline">Check Data Health</a>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid grid--2 mb-16">
+  <div class="card">
+    <div class="card__head">
+      <h2 class="card__title">Score history</h2>
+      <span class="card__hint">{{ score_points }} runs</span>
+    </div>
+    <div id="score-chart" style="height: 240px;">
+      {% if score_points < 2 %}<p class="faint small">Need at least two scoring runs to draw a trend.</p>{% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card__head">
+      <h2 class="card__title">Price &mdash; 1 year</h2>
+      <span class="card__hint">PSX EOD</span>
+    </div>
+    <div id="price-chart" style="height: 240px;"></div>
+  </div>
+</div>
+
+{% if latest_score %}
+<div class="card mb-16">
+  <div class="card__head">
+    <h2 class="card__title">What the score is based on</h2>
+    <span class="card__hint">per-metric percentile vs universe &middot; struck-through = missing from source data</span>
+  </div>
+  <div class="coverage-grid">
+    {% for pillar_key, pillar in coverage.pillars.items() %}
+      <div>
+        <h3 class="small mb-8">{{ pillar.label }} <span class="coverage-pill">{{ pillar.present }}/{{ pillar.total }}</span></h3>
+        {% for mkey, m in pillar.metrics.items() %}
+          <div class="coverage-metric {% if m.percentile is none %}coverage-metric--missing{% endif %}">
+            <span class="coverage-metric__label">{{ m.label }}</span>
+            <span class="coverage-metric__pct">
+              {% if m.percentile is not none %}{{ m.percentile }}<span class="faint">pct</span>{% else %}missing{% endif %}
+            </span>
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card mb-16 card--pad-0">
+  <div class="card__head" style="padding: 16px 18px 0;">
+    <h2 class="card__title">Fundamentals</h2>
+    <span class="card__hint">balance-sheet figures in PKR &middot; &ldquo;derived&rdquo; = computed from source lines, not published directly</span>
+  </div>
+  <div style="padding: 0 18px 16px;">
+    <div class="tabs">
+      <button class="tab tab--active" data-tab="annual">Annual</button>
+      <button class="tab" data-tab="quarterly">Quarterly</button>
+    </div>
+
+    <div class="tabpane tabpane--active" data-pane="annual">
+      {% if annual_table.rows %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                {% for y in annual_table.years %}<th class="num-col">FY{{ y }}</th>{% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in annual_table.rows %}
+                <tr>
+                  <td class="muted">{{ row.label }}</td>
+                  {% for cell in row.cells %}
+                    <td class="num-col">
+                      <span class="{% if cell.trend == 1 %}delta-up{% elif cell.trend == -1 %}delta-down{% endif %}">
+                        {%- if row.kind == "mn" %}{{ cell.value | rupees_mn }}
+                        {%- elif row.kind == "pct" %}{{ cell.value | pct }}
+                        {%- elif row.kind == "rs" %}{{ cell.value | rupees }}
+                        {%- elif row.kind == "ratio" %}{{ cell.value | ratio }}
+                        {%- else %}{{ cell.value | num }}{% endif -%}
+                      </span>
+                    </td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="table-empty">No annual fundamentals ingested for {{ company.symbol }}.</div>
+      {% endif %}
+    </div>
+
+    <div class="tabpane" data-pane="quarterly">
+      {% if fundamentals and fundamentals.quarterly %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Quarter</th>
+                <th class="num-col">Net profit</th>
+                <th class="num-col">EPS</th>
+                <th class="num-col">Earnings growth</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for q in fundamentals.quarterly[:12] %}
+                <tr>
+                  <td class="mono">Q{{ q.quarter }} FY{{ q.fiscal_year }}</td>
+                  <td class="num-col">{{ q.net_profit | rupees_mn }}</td>
+                  <td class="num-col">{{ q.eps | rupees }}</td>
+                  <td class="num-col">{{ ui.delta_cell(q.earnings_growth_qoq) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="table-empty">
+          No quarterly data yet &mdash; it is fetched with the fundamentals job on the
+          <a href="/analyzer/pipeline">Data Health</a> page.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h2 class="card__title">Fair value estimates</h2>
+    <span class="card__hint">model outputs, not predictions &mdash; assumptions shown per model</span>
+  </div>
+  {% if valuation and valuation.models %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th class="num-col">Fair price</th>
+            <th class="num-col">vs current {{ valuation.current_price | rupees }}</th>
+            <th>Assumptions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in valuation.models %}
+            <tr>
+              <td>{{ m.model_name }}</td>
+              <td class="num-col">{{ m.fair_price | rupees }}</td>
+              <td class="num-col">
+                {% if m.upside_pct is not none %}
+                  <span class="{% if m.upside_pct > 0 %}delta-up{% elif m.upside_pct < 0 %}delta-down{% endif %}">{{ m.upside_pct | delta }}%</span>
+                {% else %}<span class="faint">&mdash;</span>{% endif %}
+              </td>
+              <td class="muted small">{{ m.explanation }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if valuation.consensus_mid %}
+      <div class="kv mt-8">
+        <span class="kv__k">Consensus range (mid of available models)</span>
+        <span class="kv__v">{{ valuation.consensus_low | rupees }} &ndash; <strong>{{ valuation.consensus_mid | rupees }}</strong> &ndash; {{ valuation.consensus_high | rupees }}</span>
+      </div>
+    {% endif %}
+    {% if valuation.price_target_6m %}
+      <div class="kv">
+        <span class="kv__k">6-month EPS-growth projection</span>
+        <span class="kv__v">{{ valuation.price_target_6m | rupees }} ({{ valuation.upside_6m_pct | delta }}%)</span>
+      </div>
+    {% endif %}
+    <p class="disclaimer">
+      These are mechanical extrapolations from historical multiples and growth. They ignore news,
+      management, and anything not in the ratios. Treat as context, not targets.
+    </p>
+  {% else %}
+    <p class="faint small">Not enough fundamental data to run the valuation models for this company.</p>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.plot.ly/plotly-finance-2.27.0.min.js" charset="utf-8"></script>
+<script>
+(function () {
+  var layoutBase = {
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    font: { color: '#93a0b4', family: 'ui-monospace, Menlo, Consolas, monospace', size: 10 },
+    margin: { l: 42, r: 12, t: 8, b: 32 },
+    xaxis: { gridcolor: '#232b37', linecolor: '#232b37' },
+    yaxis: { gridcolor: '#232b37', linecolor: '#232b37' }
+  };
+
+  // Score history line
+  var scores = {{ scores_json | safe }};
+  if (scores.length >= 2) {
+    Plotly.newPlot('score-chart', [{
+      x: scores.map(function (s) { return s.date; }),
+      y: scores.map(function (s) { return s.score; }),
+      mode: 'lines+markers',
+      line: { color: '#5b9dff', width: 2 },
+      marker: { size: 4 },
+      hovertemplate: '%{x}<br>score %{y:.1f}<extra></extra>'
+    }], Object.assign({}, layoutBase, {
+      yaxis: Object.assign({}, layoutBase.yaxis, { range: [0, 100] }),
+      shapes: [
+        { type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 70, y1: 70, line: { color: '#34d39955', width: 1, dash: 'dot' } },
+        { type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 45, y1: 45, line: { color: '#f8717155', width: 1, dash: 'dot' } }
+      ]
+    }), { responsive: true, displayModeBar: false });
+  }
+
+  // Price candlestick (line fallback when OHLC columns are missing)
+  var prices = {{ prices_json | safe }};
+  if (prices.length) {
+    var hasOHLC = prices.some(function (p) { return p.open != null && p.high != null && p.low != null; });
+    var trace;
+    if (hasOHLC) {
+      trace = {
+        type: 'candlestick',
+        x: prices.map(function (p) { return p.date; }),
+        open: prices.map(function (p) { return p.open; }),
+        high: prices.map(function (p) { return p.high; }),
+        low: prices.map(function (p) { return p.low; }),
+        close: prices.map(function (p) { return p.close; }),
+        increasing: { line: { color: '#34d399', width: 1 } },
+        decreasing: { line: { color: '#f87171', width: 1 } }
+      };
+    } else {
+      trace = {
+        type: 'scatter',
+        mode: 'lines',
+        x: prices.map(function (p) { return p.date; }),
+        y: prices.map(function (p) { return p.close; }),
+        line: { color: '#5b9dff', width: 1.5 }
+      };
+    }
+    Plotly.newPlot('price-chart', [trace], Object.assign({}, layoutBase, {
+      xaxis: Object.assign({}, layoutBase.xaxis, { rangeslider: { visible: false } })
+    }), { responsive: true, displayModeBar: false });
+  }
+
+  // Tabs
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      var name = tab.getAttribute('data-tab');
+      var scope = tab.closest('.card');
+      scope.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('tab--active', t === tab); });
+      scope.querySelectorAll('.tabpane').forEach(function (p) {
+        p.classList.toggle('tabpane--active', p.getAttribute('data-pane') === name);
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

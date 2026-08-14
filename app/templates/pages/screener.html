@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Screener{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Screener</h1>
+    <p class="page-head__sub">
+      Latest composite score per company. Banks are scored on a dedicated
+      Profitability / Asset&nbsp;quality / Capital track, so their pillar chips differ from
+      industrial names. Click <span class="mono">&#9662;</span> on any row to see <em>why</em> it scores what it scores.
+    </p>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <form id="screener-filters" class="filterbar" onsubmit="return false;">
+    <div class="field">
+      <label class="field__label" for="f-signal">Signal</label>
+      <select class="select" id="f-signal" name="signal">
+        <option value="">All</option>
+        <option value="BUY">Buy</option>
+        <option value="HOLD">Hold</option>
+        <option value="SELL">Sell</option>
+        <option value="INSUFFICIENT_RELIABLE_DATA">No call (weak data)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="field__label" for="f-sector">Sector</label>
+      <select class="select" id="f-sector" name="sector">
+        <option value="">All sectors</option>
+        {% for s in sectors %}
+          <option value="{{ s.slug }}">{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label class="field__label" for="f-type">Type</label>
+      <select class="select" id="f-type" name="is_bank">
+        <option value="">All</option>
+        <option value="false">Non-bank</option>
+        <option value="true">Banks</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="field__label" for="f-min">Min score</label>
+      <input class="input" id="f-min" name="min_score" type="number" min="0" max="100" step="5" placeholder="0" style="width: 90px;">
+    </div>
+    <div class="field">
+      <label class="field__label" for="f-sort">Sort</label>
+      <select class="select" id="f-sort" name="sort_by">
+        <option value="composite_score">Score (high &rarr; low)</option>
+        <option value="universe_rank">Universe rank</option>
+        <option value="symbol">Symbol (A&ndash;Z)</option>
+      </select>
+    </div>
+    <button type="button" class="btn btn--sm" id="f-reset">Reset</button>
+    <span class="muted small" id="screener-count" style="margin-left:auto;"></span>
+  </form>
+</div>
+
+<div class="card card--pad-0">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th style="width:32px;"></th>
+          <th class="num-col">#</th>
+          <th>Company</th>
+          <th>Sector</th>
+          <th>Signal</th>
+          <th>Confidence</th>
+          <th class="num-col">Score</th>
+          <th>Pillars</th>
+          <th class="num-col">Close</th>
+        </tr>
+      </thead>
+      <tbody id="screener-tbody">
+        <tr><td colspan="9"><div class="loading">loading&hellip;</div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var form = document.getElementById('screener-filters');
+  var tbody = document.getElementById('screener-tbody');
+  var PAGE_SIZE = 50;
+
+  function params(offset) {
+    var p = new URLSearchParams();
+    form.querySelectorAll('select, input').forEach(function (el) {
+      if (el.name && el.value !== '') p.set(el.name, el.value);
+    });
+    p.set('limit', PAGE_SIZE);
+    if (offset) p.set('offset', offset);
+    return p;
+  }
+
+  function load(offset, append) {
+    var p = params(offset);
+    var url = '/analyzer/partials/screener-table?' + p.toString();
+    htmx.ajax('GET', url, { target: tbody, swap: append ? 'beforeend' : 'innerHTML' }).then(function () {
+      // Sync page URL (drop limit/offset for cleanliness)
+      p.delete('limit'); p.delete('offset');
+      var qs = p.toString();
+      history.replaceState(null, '', '/analyzer/screener' + (qs ? '?' + qs : ''));
+    });
+  }
+
+  // Restore filters from URL on load
+  var initial = new URLSearchParams(window.location.search);
+  form.querySelectorAll('select, input').forEach(function (el) {
+    if (el.name && initial.has(el.name)) el.value = initial.get(el.name);
+  });
+
+  form.addEventListener('change', function () { load(0, false); });
+  document.getElementById('f-reset').addEventListener('click', function () {
+    form.querySelectorAll('select, input').forEach(function (el) { el.value = ''; });
+    document.getElementById('f-sort').value = 'composite_score';
+    load(0, false);
+  });
+
+  // "Load more" rows delegate through a button rendered by the partial
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-load-more]');
+    if (!btn) return;
+    var offset = parseInt(btn.getAttribute('data-load-more'), 10);
+    btn.closest('tr').remove();
+    load(offset, true);
+  });
+
+  load(0, false);
+})();
+</script>
+{% endblock %}

@@ -212,8 +212,16 @@ CREATE TABLE composite_scores (
     technical_score     NUMERIC(6,2),
     macro_adjustment    NUMERIC(6,2),
     composite_score     NUMERIC(6,2) NOT NULL,
-    signal              VARCHAR(10)  NOT NULL CHECK (signal IN ('BUY','HOLD','SELL')),
+    signal              VARCHAR(30)  NOT NULL
+                        CHECK (signal IN ('BUY','HOLD','SELL','INSUFFICIENT_RELIABLE_DATA')),
     signal_strength     VARCHAR(10)  CHECK (signal_strength IN ('STRONG','MODERATE','WEAK')),
+    data_quality_score  NUMERIC(6,2),
+    -- Per-pillar metric percentiles; null value = metric missing from source
+    pillar_coverage     JSONB,
+    -- HIGH | MEDIUM | LOW | INSUFFICIENT
+    confidence          VARCHAR(12),
+    universe_rank       INTEGER,
+    sector_rank         INTEGER,
     -- Snapshot of macro at score time
     sbp_policy_rate     NUMERIC(6,4),
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -222,6 +230,27 @@ CREATE TABLE composite_scores (
 );
 CREATE INDEX idx_composite_scores_company_id ON composite_scores(company_id);
 CREATE INDEX idx_composite_scores_signal     ON composite_scores(signal);
+```
+
+Added in migration `p13_trustworthy_signals` (`pillar_coverage`, `confidence`).
+
+### `watchlist_items`
+
+Single-user watchlist. Snapshots score/signal at add time so the UI can show
+delta without replaying history.
+
+```sql
+CREATE TABLE watchlist_items (
+    id              SERIAL PRIMARY KEY,
+    company_id      INTEGER NOT NULL REFERENCES companies(id),
+    added_at        TIMESTAMPTZ NOT NULL,
+    score_at_add    NUMERIC(6,2),
+    signal_at_add   VARCHAR(30),
+    note            TEXT,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (company_id)
+);
 ```
 
 ### `pdf_extraction_jobs`

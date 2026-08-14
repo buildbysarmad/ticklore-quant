@@ -1,0 +1,59 @@
+{% import "partials/_macros.html" as ui %}
+{% if items %}
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Company</th>
+        <th>Signal</th>
+        <th>Conf.</th>
+        <th class="num-col">Score</th>
+        <th class="num-col">At add</th>
+        <th class="num-col">&Delta; since add</th>
+        <th class="num-col">Price</th>
+        <th>Added</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+        <tr>
+          <td>
+            <a class="sym" href="/analyzer/companies/{{ item.symbol }}">{{ item.symbol }}</a>
+            <div class="co-name">{{ item.name }}</div>
+            {% if item.note %}<div class="faint small">{{ item.note }}</div>{% endif %}
+          </td>
+          <td>
+            {{ ui.signal_badge(item.signal, item.signal_strength) }}
+            {% if item.signal_changed %}
+              <span class="chip chip--alert" title="Signal was {{ item.signal_at_add }} when you added it">was {{ item.signal_at_add }}</span>
+            {% endif %}
+          </td>
+          <td>{{ ui.conf_badge(item.confidence) }}</td>
+          <td class="num-col">{{ item.composite_score | score }}</td>
+          <td class="num-col muted">{{ item.score_at_add | score }}</td>
+          <td class="num-col">{{ ui.delta_cell(item.delta_since_add) }}</td>
+          <td class="num-col">{{ item.latest_close | rupees }}</td>
+          <td class="muted small">{{ item.added_at | reldate }}</td>
+          <td>
+            <button
+              type="button"
+              class="btn btn--sm btn--ghost"
+              hx-post="/analyzer/partials/watchlist-remove/{{ item.symbol }}"
+              hx-target="#watchlist-table"
+              hx-swap="innerHTML"
+              hx-confirm="Remove {{ item.symbol }} from your watchlist?"
+              title="Remove from watchlist"
+            >&times;</button>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-state__title">Nothing watched yet</div>
+  <p>Add companies with the search box above, or from any company page. Ticklore snapshots the score when you add a name, so you can see how the call has aged.</p>
+</div>
+{% endif %}

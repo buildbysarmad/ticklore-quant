@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Server error{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="error-page__code">500</div>
+  <h1>Something broke on our side</h1>
+  <p class="muted">The request to <code>{{ path }}</code> failed. Check the API logs.</p>
+  <a class="btn" href="/analyzer/">Back to Today</a>
+</div>
+{% endblock %}

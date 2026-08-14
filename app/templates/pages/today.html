@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% import "partials/_macros.html" as ui %}
+{% block title %}Today{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Today</h1>
+    <p class="page-head__sub">
+      What moved in the latest scoring run, and which names are worth a look.
+      Every score carries a confidence badge &mdash; treat thin data as a guess, not a call.
+    </p>
+  </div>
+  <a class="btn btn--ghost btn--sm" href="/analyzer/pipeline">Data Health &rarr;</a>
+</div>
+
+{% if summary.total_scored == 0 %}
+  <div class="card">
+    <div class="empty-state">
+      <div class="empty-state__title">No scores yet</div>
+      <p>Run the pipeline first: sync companies, fetch prices &amp; fundamentals, then rescore.</p>
+      <a class="btn btn--primary mt-8" href="/analyzer/pipeline">Open Data Health</a>
+    </div>
+  </div>
+{% else %}
+
+{% if summary.total_scored < 50 %}
+<div class="card mb-16" style="border-color: color-mix(in srgb, var(--hold) 40%, var(--border));">
+  <p class="muted" style="margin:0;">
+    Only <strong>{{ summary.total_scored }}</strong> companies scored &mdash; most of the universe is missing fundamentals.
+    In Ticklore, run <strong>Refresh All</strong> (or open
+    <a href="/analyzer/pipeline">Data Health</a> &rarr; external refresh) to ingest prices and pkfinance data, then rescore.
+  </p>
+</div>
+{% endif %}
+
+{# Hero signal counts — color-coded pulse row #}
+<div class="signal-pulse" aria-label="Universe signal counts">
+  <div class="signal-pulse__cell signal-pulse__cell--buy">
+    <span class="signal-pulse__label">Buy</span>
+    <span class="signal-pulse__value">{{ summary.buy_count }}</span>
+  </div>
+  <div class="signal-pulse__cell signal-pulse__cell--hold">
+    <span class="signal-pulse__label">Hold</span>
+    <span class="signal-pulse__value">{{ summary.hold_count }}</span>
+  </div>
+  <div class="signal-pulse__cell signal-pulse__cell--sell">
+    <span class="signal-pulse__label">Sell</span>
+    <span class="signal-pulse__value">{{ summary.sell_count }}</span>
+  </div>
+  <div class="signal-pulse__cell signal-pulse__cell--nodata">
+    <span class="signal-pulse__label">No call</span>
+    <span class="signal-pulse__value">{{ summary.nocall_count }}</span>
+    <span class="signal-pulse__sub">weak source data</span>
+  </div>
+  <div class="signal-pulse__cell signal-pulse__cell--universe">
+    <span class="signal-pulse__label">Scored</span>
+    <span class="signal-pulse__value">{{ summary.total_scored }}</span>
+    <span class="signal-pulse__sub">{{ summary.last_scored_at | reldate }}</span>
+  </div>
+</div>
+
+<div class="grid grid--main-side">
+  <div class="stack">
+
+    <div class="card">
+      <div class="card__head">
+        <h2 class="card__title">Conviction ideas</h2>
+        <span class="card__hint">top BUY scores with reasons</span>
+      </div>
+      {% if ideas %}
+        <div class="grid grid--2">
+          {% for idea in ideas %}
+            {% set row = idea.row %}
+            <a class="idea" href="/analyzer/companies/{{ row.symbol }}">
+              <div class="idea__top">
+                <span class="idea__symbol">{{ row.symbol }}</span>
+                <span class="idea__name">{{ row.name }}</span>
+                <span class="idea__score">{{ row.composite_score | score }}</span>
+              </div>
+              <div class="idea__badges">
+                {{ ui.signal_badge(row.signal, row.signal_strength) }}
+                {{ ui.conf_badge(row.confidence) }}
+                {% if row.sector %}<span class="chip">{{ row.sector }}</span>{% endif %}
+              </div>
+              <div class="idea__drivers">
+                {{ ui.drivers_list(idea.drivers) }}
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <div class="empty-state__title">No BUY signals right now</div>
+          <p>The model isn&rsquo;t finding anything compelling &mdash; that is a valid answer.</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h2 class="card__title">Signal flips</h2>
+        {% if changes.previous_run_at %}
+          <span class="card__hint">vs {{ changes.previous_run_at | dmy }}</span>
+        {% endif %}
+      </div>
+      {% if changes.signal_flips %}
+        <div class="feed">
+          {% for c in changes.signal_flips %}
+            <div class="feed__row">
+              <a class="feed__sym" href="/analyzer/companies/{{ c.symbol }}">{{ c.symbol }}</a>
+              <span class="feed__what">
+                {{ ui.signal_badge(c.prev_signal) }}
+                <span class="faint">&rarr;</span>
+                {{ ui.signal_badge(c.signal) }}
+              </span>
+              <span class="feed__delta">{{ ui.delta_cell(c.delta) }}</span>
+              {{ ui.conf_badge(c.confidence) }}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="feed__empty">No signal changed between the last two runs.</div>
+      {% endif %}
+    </div>
+
+  </div>
+
+  <div class="stack">
+
+    <div class="card">
+      <div class="card__head">
+        <h2 class="card__title">Biggest movers</h2>
+        <span class="card__hint">score &Delta;, no flip</span>
+      </div>
+      {% if changes.top_movers %}
+        <div class="feed">
+          {% for c in changes.top_movers %}
+            <div class="feed__row">
+              <a class="feed__sym" href="/analyzer/companies/{{ c.symbol }}">{{ c.symbol }}</a>
+              <span class="feed__what">
+                <span class="mono">{{ c.prev_score | score }}</span>
+                <span class="faint">&rarr;</span>
+                <span class="mono">{{ c.composite_score | score }}</span>
+              </span>
+              <span class="feed__delta">{{ ui.delta_cell(c.delta) }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="feed__empty">No meaningful score moves since the previous run.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h2 class="card__title">Data trust</h2>
+      </div>
+      <div class="kv"><span class="kv__k">Prices as of</span><span class="kv__v">{{ summary.latest_price_date | dmy }}</span></div>
+      <div class="kv"><span class="kv__k">Last scored</span><span class="kv__v">{{ summary.last_scored_at | reldate }}</span></div>
+      <div class="kv"><span class="kv__k">SBP policy rate</span><span class="kv__v">{{ summary.macro_sbp_rate | pct }}</span></div>
+      <div class="kv"><span class="kv__k">CPI YoY</span><span class="kv__v">{{ summary.macro_cpi_yoy | pct }}</span></div>
+      <div class="kv"><span class="kv__k">PKR / USD</span><span class="kv__v">{{ summary.macro_pkr_usd | num(2) }}</span></div>
+      <p class="disclaimer">
+        Scores are relative rankings within actively listed names, not price forecasts.
+        {% if summary.nocall_count %}{{ summary.nocall_count }} names are NO CALL because source data is too thin.{% endif %}
+      </p>
+    </div>
+
+  </div>
+</div>
+
+{% include "partials/_score_legend.html" %}
+
+{% endif %}
+{% endblock %}

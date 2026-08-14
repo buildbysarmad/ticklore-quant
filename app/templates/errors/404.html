@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Not found{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="error-page__code">404</div>
+  <h1>Nothing at this address</h1>
+  <p class="muted">The page <code>{{ path }}</code> does not exist.</p>
+  <a class="btn" href="/analyzer/">Back to Today</a>
+</div>
+{% endblock %}

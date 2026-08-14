@@ -1,0 +1,34 @@
+{% set running = job.status == "running" %}
+{% set done = job.status == "done" %}
+<div
+  id="job-{{ job_id }}"
+  class="mt-8"
+  {% if running %}
+  hx-get="/analyzer/pipeline/job/{{ job_id }}/log"
+  hx-trigger="every 2s"
+  hx-swap="outerHTML"
+  {% elif done %}
+  hx-get="/analyzer/pipeline/status-partial"
+  hx-trigger="load once"
+  hx-target="#pipeline-status"
+  hx-swap="innerHTML"
+  {% endif %}
+>
+  <div class="flex mb-8">
+    {% if running %}
+      <span class="joblog__status joblog__status--running">&#9679; RUNNING</span>
+    {% elif done %}
+      <span class="joblog__status joblog__status--done">&#10003; COMPLETE</span>
+    {% else %}
+      <span class="joblog__status joblog__status--failed">&#10007; FAILED</span>
+    {% endif %}
+    <span class="faint small">{{ elapsed }} &middot; {{ job.name }}</span>
+  </div>
+  <div class="joblog">
+    {% for line in job.logs[-60:] %}
+      <span class="joblog__line {% if 'ERROR' in line or 'FATAL' in line %}delta-down{% elif 'Done' in line or 'COMPLETE' in line %}delta-up{% endif %}">{{ line }}</span>
+    {% else %}
+      <span class="joblog__line faint">Starting&hellip;</span>
+    {% endfor %}
+  </div>
+</div>

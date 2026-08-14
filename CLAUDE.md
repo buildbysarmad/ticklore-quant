@@ -14,16 +14,21 @@ buy/hold/sell signals backed by fundamentals, technicals, and macro context.
 ## Quick Links
 
 - [Architecture & Stack](docs/architecture.md)
-- [Database Schema](docs/schema/schema.md)
-- [Scoring Model](docs/scoring/scoring.md)
+- [Database Schema](docs/schema.md)
+- [Scoring Model](docs/scoring.md)
 - [Data Sources](docs/data-sources.md)
-- [Phase Map](docs/phases/README.md)
 - [Non-Negotiables](docs/non-negotiables.md)
 
 ## Current Phase
 
 > **Update this line every time a phase completes.**
-> Current: **Phase 4 — Complete**
+> Current: **Phase 12 complete — engine retained; standalone UI is admin-only (Ticklore web is the product surface)**
+
+## UI policy
+
+- **Ticklore web** (`:28400`) is the daily-use surface: screener, swing scanner, fundamentals, portfolio.
+- **This repo's HTMX UI** (`:28402/analyzer`) is an operator desk: data health, deep company research, pipeline triggers.
+- Swing screener page is **deprecated** — use Ticklore `/scanner` instead. JSON API remains for integrations.
 
 ## Tech Stack (Locked)
 

@@ -1,0 +1,60 @@
+{% if report.with_fundamentals == 0 %}
+  <div class="table-empty">No fundamentals ingested yet &mdash; run the Fundamentals job first.</div>
+{% else %}
+  <div class="grid grid--2" style="align-items: start;">
+
+    <div>
+      <h3 class="small mb-8">Field fill rates <span class="faint">(latest annual row, {{ report.with_fundamentals }} companies)</span></h3>
+      <div class="stack" style="gap: 6px;">
+        {% for f in report.fields %}
+          <div class="meter">
+            <span class="meter__label" style="flex-basis: 150px;">{{ f.label }}</span>
+            <div class="meter__track">
+              <div class="meter__fill {% if f.pct >= 80 %}meter__fill--good{% elif f.pct >= 40 %}meter__fill--mid{% else %}meter__fill--bad{% endif %}"
+                   style="width: {{ f.pct }}%"></div>
+            </div>
+            <span class="meter__value" style="min-width: 76px;">{{ f.present }}/{{ f.total }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      {% if report.without_fundamentals %}
+        <p class="faint small mt-8">
+          {{ report.without_fundamentals }} of {{ report.total_active }} active companies have no fundamentals at all
+          (not counted in the rates above).
+        </p>
+      {% endif %}
+    </div>
+
+    <div>
+      <h3 class="small mb-8">Companies missing the most fields</h3>
+      {% if report.worst %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th class="num-col">Missing</th>
+                <th>Fields</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in report.worst %}
+                <tr>
+                  <td>
+                    <a class="sym" href="/analyzer/companies/{{ c.symbol }}">{{ c.symbol }}</a>
+                    <div class="co-name">FY{{ c.fiscal_year }}</div>
+                  </td>
+                  <td class="num-col">{{ c.missing_count }}</td>
+                  <td class="muted small">{{ c.missing | join(", ") }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="faint small">Every company with fundamentals has all tracked fields. Unusual, but nice.</p>
+      {% endif %}
+    </div>
+
+  </div>
+{% endif %}

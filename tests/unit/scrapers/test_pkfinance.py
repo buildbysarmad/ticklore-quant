@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import json
-from datetime import time
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.scrapers.exceptions import ScrapingAuthError, ScrapingBlockedError, ScrapingHTTPError
+from app.scrapers.exceptions import ScrapingAuthError, ScrapingHTTPError
 from app.scrapers.pkfinance import PkfinanceScraper
 
 
@@ -74,8 +73,11 @@ def test_init_loads_existing_cookies(tmp_path: Path) -> None:
 @pytest.mark.asyncio
 async def test_login_persists_cookies(scraper: PkfinanceScraper, tmp_path: Path) -> None:
     mock_resp = _ok_response(cookies={"session_id": "tok123", "csrf": "csrfval"})
+    mock_resp.history = []
 
-    async def mock_do_post(url: str, data: dict[str, str]) -> MagicMock:
+    async def mock_do_post(url: str, data: dict[str, str], cookies: dict[str, str] | None = None) -> MagicMock:
+        assert data["__ac_name"], "must send __ac_name"
+        assert data["__ac_password"], "must send __ac_password"
         return mock_resp
 
     scraper._do_post = mock_do_post  # type: ignore[method-assign]
@@ -93,8 +95,9 @@ async def test_login_raises_auth_error_on_non_200(scraper: PkfinanceScraper) -> 
     resp = MagicMock()
     resp.status_code = 401
     resp.cookies = {}
+    resp.history = []
 
-    async def mock_do_post(url: str, data: dict[str, str]) -> MagicMock:
+    async def mock_do_post(url: str, data: dict[str, str], cookies: dict[str, str] | None = None) -> MagicMock:
         return resp
 
     scraper._do_post = mock_do_post  # type: ignore[method-assign]
@@ -109,11 +112,10 @@ async def test_login_does_not_log_password(
     """Password must never appear in log output."""
     from app.core.config import settings
 
-    posted_data: dict[str, str] = {}
-
-    async def mock_do_post(url: str, data: dict[str, str]) -> MagicMock:
-        posted_data.update(data)
-        return _ok_response(cookies={"s": "1"})
+    async def mock_do_post(url: str, data: dict[str, str], cookies: dict[str, str] | None = None) -> MagicMock:
+        resp = _ok_response(cookies={"s": "1"})
+        resp.history = []
+        return resp
 
     scraper._do_post = mock_do_post  # type: ignore[method-assign]
     await scraper.login()
@@ -137,8 +139,6 @@ async def test_fetch_annual_returns_parsed_list(
         return _ok_response(text=annual_fixture_html)
 
     scraper._do_get = mock_do_get  # type: ignore[method-assign]
-    # Bypass trading hours check — assume it's outside hours for this test
-    scraper._current_pkt_time = lambda: time(8, 0)  # type: ignore[method-assign]
 
     result = await scraper.fetch_annual("ENGRO")
 
@@ -166,7 +166,6 @@ async def test_fetch_annual_second_call_uses_cache(
         return _ok_response(text=annual_fixture_html)
 
     scraper._do_get = mock_do_get  # type: ignore[method-assign]
-    scraper._current_pkt_time = lambda: time(8, 0)  # type: ignore[method-assign]
 
     result1 = await scraper.fetch_annual("ENGRO")
     result2 = await scraper.fetch_annual("ENGRO")
@@ -176,50 +175,13 @@ async def test_fetch_annual_second_call_uses_cache(
 
 
 # ---------------------------------------------------------------------------
-# AC5 — Fetch during PSX trading hours → ScrapingBlockedError
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.asyncio
-async def test_fetch_annual_blocked_during_trading_hours(
-    scraper: PkfinanceScraper,
-) -> None:
-    scraper._current_pkt_time = lambda: time(11, 0)  # type: ignore[method-assign]
-    with pytest.raises(ScrapingBlockedError):
-        await scraper.fetch_annual("ENGRO")
-
-
-@pytest.mark.asyncio
-async def test_fetch_quarterly_blocked_during_trading_hours(
-    scraper: PkfinanceScraper,
-) -> None:
-    scraper._current_pkt_time = lambda: time(13, 30)  # type: ignore[method-assign]
-    with pytest.raises(ScrapingBlockedError):
-        await scraper.fetch_quarterly("ENGRO")
-
-
-@pytest.mark.asyncio
-async def test_fetch_outside_trading_hours_not_blocked(
-    scraper: PkfinanceScraper, annual_fixture_html: str
-) -> None:
-    """Before 09:30 PKT should not raise ScrapingBlockedError."""
-    scraper._current_pkt_time = lambda: time(8, 0)  # type: ignore[method-assign]
-
-    async def mock_do_get(url: str) -> MagicMock:
-        return _ok_response(text=annual_fixture_html)
-
-    scraper._do_get = mock_do_get  # type: ignore[method-assign]
-    result = await scraper.fetch_annual("ENGRO")
-    assert isinstance(result, list)
-
-
-# ---------------------------------------------------------------------------
 # fetch_annual HTTP error path
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_fetch_annual_raises_on_non_200(scraper: PkfinanceScraper) -> None:
+async def test_fetch_annual_raises_on_persistent_403(scraper: PkfinanceScraper) -> None:
+    """403 triggers auto re-login; if still 403 after re-login, raises ScrapingAuthError."""
     resp = MagicMock()
     resp.status_code = 403
     resp.text = "Forbidden"
@@ -227,10 +189,33 @@ async def test_fetch_annual_raises_on_non_200(scraper: PkfinanceScraper) -> None
     async def mock_do_get(url: str) -> MagicMock:
         return resp
 
-    scraper._do_get = mock_do_get  # type: ignore[method-assign]
-    scraper._current_pkt_time = lambda: time(8, 0)  # type: ignore[method-assign]
+    # Mock login to succeed (cookies returned) but 403 persists
+    login_resp = _ok_response(cookies={"s": "refreshed"})
+    login_resp.history = []
 
-    with pytest.raises(ScrapingHTTPError, match="403"):
+    async def mock_do_post(url: str, data: dict[str, str], cookies: dict[str, str] | None = None) -> MagicMock:
+        return login_resp
+
+    scraper._do_get = mock_do_get  # type: ignore[method-assign]
+    scraper._do_post = mock_do_post  # type: ignore[method-assign]
+
+    with pytest.raises(ScrapingAuthError, match="after re-login"):
+        await scraper.fetch_annual("ENGRO")
+
+
+@pytest.mark.asyncio
+async def test_fetch_annual_raises_on_server_error(scraper: PkfinanceScraper) -> None:
+    """5xx errors are retried and then raise ScrapingHTTPError."""
+    resp = MagicMock()
+    resp.status_code = 500
+    resp.text = "Internal Server Error"
+
+    async def mock_do_get(url: str) -> MagicMock:
+        return resp
+
+    scraper._do_get = mock_do_get  # type: ignore[method-assign]
+
+    with pytest.raises(ScrapingHTTPError, match="500"):
         await scraper.fetch_annual("ENGRO")
 
 
@@ -251,7 +236,6 @@ async def test_fetch_annual_symbol_case_normalised(
         return _ok_response(text=annual_fixture_html)
 
     scraper._do_get = mock_do_get  # type: ignore[method-assign]
-    scraper._current_pkt_time = lambda: time(8, 0)  # type: ignore[method-assign]
 
     await scraper.fetch_annual("engro")
     await scraper.fetch_annual("ENGRO")

@@ -1,0 +1,33 @@
+{# Global market context strip — swapped into .market-strip innerHTML #}
+<span class="market-strip__item">
+  <span class="market-strip__label">Signals</span>
+  <span class="market-strip__value market-strip__value--buy">{{ summary.buy_count }} BUY</span>
+  <span class="market-strip__value market-strip__value--hold">{{ summary.hold_count }} HOLD</span>
+  <span class="market-strip__value market-strip__value--sell">{{ summary.sell_count }} SELL</span>
+</span>
+<span class="market-strip__item">
+  <span class="market-strip__label">SBP</span>
+  <span class="market-strip__value">{{ summary.macro_sbp_rate | pct }}</span>
+</span>
+<span class="market-strip__item">
+  <span class="market-strip__label">CPI YoY</span>
+  <span class="market-strip__value">{{ summary.macro_cpi_yoy | pct }}</span>
+</span>
+<span class="market-strip__item">
+  <span class="market-strip__label">PKR/USD</span>
+  <span class="market-strip__value">{{ summary.macro_pkr_usd | num(2) }}</span>
+</span>
+<span class="market-strip__item">
+  <span class="market-strip__label">Prices</span>
+  {% if summary.latest_price_date %}
+    <span class="market-strip__value {% if (now_date - summary.latest_price_date).days > 4 %}market-strip__stale{% endif %}">
+      {{ summary.latest_price_date | reldate }}
+    </span>
+  {% else %}
+    <span class="market-strip__stale">none</span>
+  {% endif %}
+</span>
+<span class="market-strip__item">
+  <span class="market-strip__label">Scored</span>
+  <span class="market-strip__value">{{ summary.last_scored_at | reldate }}</span>
+</span>

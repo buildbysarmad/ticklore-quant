@@ -26,7 +26,7 @@ from sqlalchemy import func, select
 from app.core.config import settings
 from app.core.db import async_session_factory, engine
 from app.core.logging import configure_logging
-from app.models.company import Company
+from app.models.company import Company, actively_listed
 from app.models.daily_price import DailyPrice
 from app.scrapers.psx_prices import PsxPriceFetcher
 from app.services.ingest import ingest_prices
@@ -39,7 +39,7 @@ async def _get_companies() -> list[Company]:
     async with async_session_factory() as db:
         result = await db.execute(
             select(Company)
-            .where(Company.is_active == True)  # noqa: E712
+            .where(actively_listed())
             .order_by(Company.symbol)
         )
         return list(result.scalars().all())

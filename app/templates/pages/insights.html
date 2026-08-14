@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Insights{% endblock %}
+
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Insights</h1>
+    <p class="muted">Growth rates, market concentration, allocation, and fair value &mdash; explained in plain language.</p>
+  </div>
+  <div class="flex flex-wrap">
+    <span class="chip" title="State Bank of Pakistan policy rate — the risk-free benchmark every stock competes against">SBP {{ macro.sbp_policy_rate | pct }}</span>
+    <span class="chip" title="Consumer price inflation, year over year">CPI {{ macro.cpi_yoy | pct }}</span>
+    <span class="chip" title="Rupee per US dollar">PKR/USD {{ macro.pkr_usd | num(2) }}</span>
+  </div>
+</div>
+
+<div class="tabs" id="insight-tabs">
+  <button class="tab tab--active" data-tab="cagr">Growth (CAGR)</button>
+  <button class="tab" data-tab="pareto">80/20 rule</button>
+  <button class="tab" data-tab="allocation">Allocation</button>
+  <button class="tab" data-tab="valuation">Fair value</button>
+  <button class="tab" data-tab="glossary">Glossary</button>
+</div>
+
+<div class="tabpane tabpane--active" data-pane="cagr">
+  <div class="card card--pad-0">
+    <div class="card__head" style="padding: 16px 18px 0;">
+      <h2 class="card__title">Price CAGR rankings</h2>
+      <span class="card__hint">1Y = momentum, 3Y/5Y = trend &middot; &ldquo;time to 2&times;&rdquo; via the Rule of 72 &middot; click a row for the full breakdown</span>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Sector</th>
+            <th class="num-col">Price</th>
+            <th class="num-col">1Y</th>
+            <th class="num-col">3Y</th>
+            <th class="num-col">5Y</th>
+            <th class="num-col">Time to 2&times;</th>
+          </tr>
+        </thead>
+        <tbody
+          hx-get="/analyzer/partials/insights-cagr-table"
+          hx-trigger="load"
+          hx-swap="innerHTML">
+          <tr><td colspan="7"><div class="table-empty">Loading growth rankings&hellip;</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div id="cagr-detail" class="mt-16"></div>
+</div>
+
+<div class="tabpane" data-pane="pareto" data-src="/analyzer/partials/insights-pareto?type=returns" data-target="#pareto-content">
+  <div class="card mb-16">
+    <div class="card__head">
+      <h2 class="card__title">Pareto &mdash; the 80/20 rule</h2>
+      <span class="card__hint">which top-20% of names drive most of the market&rsquo;s returns and volume</span>
+    </div>
+    <div class="flex">
+      <button type="button" class="btn btn--sm btn--primary" data-pareto="returns">Returns</button>
+      <button type="button" class="btn btn--sm" data-pareto="volume">Volume</button>
+    </div>
+  </div>
+  <div id="pareto-content"></div>
+</div>
+
+<div class="tabpane" data-pane="allocation" data-src="/analyzer/partials/insights-allocation?age=30" data-target="#allocation-result">
+  <div class="card mb-16">
+    <div class="card__head">
+      <h2 class="card__title">110 &minus; age rule</h2>
+      <span class="card__hint">stocks vs safer fixed income, as a starting point &mdash; not advice</span>
+    </div>
+    <div class="compare-controls" style="max-width: 260px;">
+      <div class="compare-controls__field">
+        <label class="small muted" for="age-input">Your age</label>
+        <input type="number" id="age-input" class="input" min="1" max="120" value="30" name="age"
+          hx-get="/analyzer/partials/insights-allocation"
+          hx-trigger="input changed delay:400ms"
+          hx-target="#allocation-result"
+          hx-swap="innerHTML"
+          hx-include="this">
+      </div>
+    </div>
+  </div>
+  <div id="allocation-result"></div>
+</div>
+
+<div class="tabpane" data-pane="valuation">
+  <div class="card mb-16">
+    <div class="card__head">
+      <h2 class="card__title">Fair value estimates</h2>
+      <span class="card__hint">mechanical model outputs with stated assumptions &mdash; not price predictions</span>
+    </div>
+    <div class="compare-controls" style="max-width: 420px;">
+      <div class="compare-controls__field">
+        <label class="small muted" for="val-symbol">Company</label>
+        <select id="val-symbol" class="select">
+          <option value="">Select a company&hellip;</option>
+          {% for c in companies %}
+            <option value="{{ c.symbol }}">{{ c.symbol }} &mdash; {{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+  <div id="valuation-result">
+    <div class="card"><p class="faint small">Pick a company to run the valuation models.</p></div>
+  </div>
+</div>
+
+<div class="tabpane" data-pane="glossary">
+  <div class="card">
+    <div class="card__head">
+      <h2 class="card__title">Glossary</h2>
+      <span class="card__hint">every metric used across this app, in one sentence each</span>
+    </div>
+    <div class="coverage-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;">
+      {% for key, t in translations.items() %}
+        <div>
+          <div class="small" style="font-weight: 700;">{{ t.name }}</div>
+          <div class="muted small">{{ t.explanation }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var loaded = {};
+
+  // Tab switching + lazy first load of data-src panes
+  document.querySelectorAll('#insight-tabs .tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      var name = tab.getAttribute('data-tab');
+      document.querySelectorAll('#insight-tabs .tab').forEach(function (t) {
+        t.classList.toggle('tab--active', t === tab);
+      });
+      document.querySelectorAll('.tabpane').forEach(function (p) {
+        p.classList.toggle('tabpane--active', p.getAttribute('data-pane') === name);
+      });
+      var pane = document.querySelector('.tabpane[data-pane="' + name + '"]');
+      if (pane && pane.dataset.src && !loaded[name]) {
+        loaded[name] = true;
+        htmx.ajax('GET', pane.dataset.src, { target: pane.dataset.target, swap: 'innerHTML' });
+      }
+    });
+  });
+
+  // Pareto sub-toggle
+  document.querySelectorAll('[data-pareto]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('[data-pareto]').forEach(function (b) {
+        b.classList.toggle('btn--primary', b === btn);
+      });
+      htmx.ajax('GET', '/analyzer/partials/insights-pareto?type=' + btn.dataset.pareto, {
+        target: '#pareto-content', swap: 'innerHTML'
+      });
+    });
+  });
+
+  // Valuation selector
+  document.getElementById('val-symbol').addEventListener('change', function () {
+    if (!this.value) return;
+    htmx.ajax('GET', '/analyzer/partials/insights-valuation/' + this.value, {
+      target: '#valuation-result', swap: 'innerHTML'
+    });
+  });
+})();
+
+// CAGR row click → detail panel
+function loadCagrDetail(symbol) {
+  htmx.ajax('GET', '/analyzer/partials/insights-cagr/' + symbol, {
+    target: '#cagr-detail', swap: 'innerHTML'
+  }).then(function () {
+    var el = document.getElementById('cagr-detail');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,9 @@
+<button
+  type="button"
+  class="btn btn--sm {% if watched %}btn--primary{% endif %}"
+  hx-post="/analyzer/partials/watchlist-toggle/{{ symbol }}"
+  hx-swap="outerHTML"
+  title="{% if watched %}Remove from watchlist{% else %}Add to watchlist{% endif %}"
+>
+  {% if watched %}&#9733; Watching{% else %}&#9734; Watch{% endif %}
+</button>

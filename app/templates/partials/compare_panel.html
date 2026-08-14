@@ -1,0 +1,127 @@
+{% import "partials/_macros.html" as ui %}
+
+{%- macro side_card(company, score) -%}
+  {% if company %}
+    <div class="card">
+      <div class="flex flex-wrap" style="justify-content: space-between;">
+        <div>
+          <a class="mono" style="font-size: 1.1rem; font-weight: 700;" href="/analyzer/companies/{{ company.symbol }}">{{ company.symbol }}</a>
+          <div class="muted small">{{ company.name }}</div>
+          <div class="faint small">{{ company.sector_name or "&mdash;" }}{% if company.is_bank %} &middot; bank{% endif %}</div>
+        </div>
+        <div style="text-align: right;">
+          {% if score %}
+            {% if score.signal == "INSUFFICIENT_RELIABLE_DATA" %}
+              <div class="verdict__score verdict__score--nodata">NO CALL</div>
+            {% else %}
+              <div class="verdict__score verdict__score--{{ ui.score_class(score.signal) }}" style="font-size: 1.8rem;">{{ score.composite_score | score }}</div>
+            {% endif %}
+            <div class="flex" style="justify-content: flex-end; gap: 6px;">
+              {{ ui.signal_badge(score.signal, score.signal_strength) }}
+              {{ ui.conf_badge(score.confidence) }}
+            </div>
+          {% else %}
+            <span class="faint">not scored</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <div class="card">
+      <div class="empty-state" style="padding: 12px;">
+        <div class="empty-state__title">Pick a company</div>
+        <p class="small">Use the search box above.</p>
+      </div>
+    </div>
+  {% endif %}
+{%- endmacro -%}
+
+{%- macro num_pair(label, va, vb, hint=None) -%}
+  {% if va is not none or vb is not none %}
+    <tr>
+      <td class="muted"{% if hint %} title="{{ hint }}"{% endif %}>{{ label }}</td>
+      <td class="num-col">{{ va | score if va is not none else "&mdash;" | safe }}</td>
+      <td class="num-col">{{ vb | score if vb is not none else "&mdash;" | safe }}</td>
+      <td class="num-col">
+        {% if va is not none and vb is not none %}
+          {{ ui.delta_cell(va - vb) }}
+        {% else %}
+          <span class="faint">&mdash;</span>
+        {% endif %}
+      </td>
+    </tr>
+  {% endif %}
+{%- endmacro -%}
+
+<div class="grid grid--2 mb-16">
+  {{ side_card(company_a, score_a) }}
+  {{ side_card(company_b, score_b) }}
+</div>
+
+{% if score_a or score_b %}
+<div class="grid grid--2 mb-16">
+  <div class="card card--pad-0">
+    <div class="card__head" style="padding: 16px 18px 0;">
+      <h2 class="card__title">Score breakdown</h2>
+      <span class="card__hint">&Delta; = {{ sym_a or "A" }} minus {{ sym_b or "B" }}</span>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Pillar</th>
+            <th class="num-col">{{ sym_a or "A" }}</th>
+            <th class="num-col">{{ sym_b or "B" }}</th>
+            <th class="num-col">&Delta;</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{ num_pair("Composite", score_a.composite_score if score_a else None, score_b.composite_score if score_b else None) }}
+          {{ num_pair("Quality", score_a.quality_score if score_a else None, score_b.quality_score if score_b else None) }}
+          {{ num_pair("Profitability", score_a.profitability_score if score_a else None, score_b.profitability_score if score_b else None) }}
+          {{ num_pair("Valuation", score_a.valuation_score if score_a else None, score_b.valuation_score if score_b else None) }}
+          {{ num_pair("Growth", score_a.growth_score if score_a else None, score_b.growth_score if score_b else None) }}
+          {{ num_pair("Health", score_a.health_score if score_a else None, score_b.health_score if score_b else None) }}
+          {{ num_pair("Asset quality", score_a.asset_quality_score if score_a else None, score_b.asset_quality_score if score_b else None) }}
+          {{ num_pair("Capital & funding", score_a.capital_score if score_a else None, score_b.capital_score if score_b else None) }}
+          {{ num_pair("Technical", score_a.technical_score if score_a else None, score_b.technical_score if score_b else None) }}
+          {{ num_pair("Data quality", score_a.data_quality_score if score_a else None, score_b.data_quality_score if score_b else None, hint="How complete and recent the underlying data is (0–100)") }}
+        </tbody>
+      </table>
+    </div>
+    {% if company_a and company_b and company_a.is_bank != company_b.is_bank %}
+      <p class="disclaimer" style="margin: 12px 18px 16px;">
+        {{ (company_a if company_a.is_bank else company_b).symbol }} is scored on the bank track
+        (Profitability / Asset quality / Capital), so only Valuation and Technical are directly comparable.
+      </p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card__head">
+      <h2 class="card__title">Radar</h2>
+      <span class="card__hint">shared axes only</span>
+    </div>
+    <div id="radar-chart" style="height: 320px;">
+      <p class="faint small" id="radar-empty" hidden>No overlapping pillars to draw.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var args = [
+    {{ score_a.model_dump(mode='json') | tojson if score_a else 'null' }},
+    {{ score_b.model_dump(mode='json') | tojson if score_b else 'null' }},
+    {{ sym_a | tojson }},
+    {{ sym_b | tojson }}
+  ];
+  if (typeof window.renderCompareRadar === "function") {
+    window.renderCompareRadar.apply(null, args);
+  } else {
+    // Initial page render: the radar function is defined later in the page.
+    window.__pendingRadar = args;
+  }
+})();
+</script>
+{% endif %}

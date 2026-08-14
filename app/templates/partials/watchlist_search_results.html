@@ -1,0 +1,29 @@
+{% import "partials/_macros.html" as ui %}
+{% if results %}
+  <ul class="search-list">
+    {% for r in results %}
+      <li class="search-list__item">
+        <a class="search-list__main" href="/analyzer/companies/{{ r.symbol }}">
+          <span class="mono">{{ r.symbol }}</span>
+          <span class="muted small">{{ r.name }}</span>
+        </a>
+        <span class="flex">
+          {{ ui.signal_badge(r.signal) }}
+          {% if r.symbol in watched %}
+            <span class="chip">watching</span>
+          {% else %}
+            <button
+              type="button"
+              class="btn btn--sm"
+              hx-post="/analyzer/partials/watchlist-add/{{ r.symbol }}"
+              hx-target="#watchlist-table"
+              hx-swap="innerHTML"
+            >+ Watch</button>
+          {% endif %}
+        </span>
+      </li>
+    {% endfor %}
+  </ul>
+{% elif query %}
+  <p class="faint small" style="padding: 8px 2px;">No companies match &ldquo;{{ query }}&rdquo;.</p>
+{% endif %}
